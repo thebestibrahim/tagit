@@ -27,7 +27,7 @@ function memoryRateLimit(key: string, limit: number, windowMs: number): boolean 
 const upstashUrl = process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL;
 const upstashToken = process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN;
 const redis = upstashUrl && upstashToken
-  ? new Redis({ url: upstashUrl, token: upstashToken })
+  ? new Redis({ url: upstashUrl, token: upstashToken, retry: { retries: 1, backoff: () => 100 } })
   : null;
 
 // Fail loud, not silent: in production the in-memory fallback is per-instance,
@@ -65,8 +65,14 @@ export async function rateLimitAsync(
 ): Promise<boolean> {
   const limiter = getUpstashLimiter(limit, windowMs);
   if (limiter) {
-    const { success } = await limiter.limit(key);
-    return success;
+    // Redis being unreachable must not take down signup, chat or brand pages:
+    // degrade to the per-instance limiter instead of throwing.
+    try {
+      const { success } = await limiter.limit(key);
+      return success;
+    } catch (err) {
+      console.error("[rate-limit] Upstash unavailable, using in-memory fallback", err);
+    }
   }
   return memoryRateLimit(key, limit, windowMs);
 }
