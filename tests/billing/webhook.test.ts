@@ -76,7 +76,7 @@ describe("POST /api/webhooks/paystack", () => {
     // The webhook must resolve the invoice via metadata.invoice_id, not by
     // matching the event's reference against that single mutable column.
     it("matches the invoice by metadata.invoice_id, not by the stale stored paystack_reference", async () => {
-      const settleInvoice = vi.fn(async () => ({ alreadyPaid: false }));
+      const settleInvoice = vi.fn(async (..._args: unknown[]) => ({ alreadyPaid: false }));
       vi.doMock("@/lib/billing/settle", () => ({ settleInvoice }));
 
       const invoiceRow = { id: "inv-by-metadata", status: "sent", amount: 500000, paystack_reference: "old-stale-ref" };
@@ -116,7 +116,7 @@ describe("POST /api/webhooks/paystack", () => {
     });
 
     it("falls back to matching by paystack_reference when metadata is absent", async () => {
-      const settleInvoice = vi.fn(async () => ({ alreadyPaid: false }));
+      const settleInvoice = vi.fn(async (..._args: unknown[]) => ({ alreadyPaid: false }));
       vi.doMock("@/lib/billing/settle", () => ({ settleInvoice }));
 
       const invoiceRow = { id: "inv-by-reference", status: "sent", amount: 250000, paystack_reference: "ref-only" };
