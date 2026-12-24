@@ -4,8 +4,14 @@ import "@blocknote/mantine/style.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PartialBlock } from "@blocknote/core";
 import { BlockNoteView } from "@blocknote/mantine";
-import { useCreateBlockNote } from "@blocknote/react";
-import { ChevronDown, Copy, Download, Folder, History, Link2, Lock, MoreHorizontal, Printer, Share2, SmilePlus, Trash2, Users } from "lucide-react";
+import {
+  FormattingToolbar,
+  FormattingToolbarController,
+  getFormattingToolbarItems,
+  useComponentsContext,
+  useCreateBlockNote,
+} from "@blocknote/react";
+import { ChevronDown, Copy, Download, Folder, History, Link2, Lock, MessageSquare, MessageSquarePlus, MoreHorizontal, Printer, Share2, SmilePlus, Trash2, Users } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -19,6 +25,7 @@ import {
 import { contentText, nameFromEmail, type DocFull } from "@/lib/docs/shared";
 import { TEMPLATES } from "@/lib/docs/templates";
 import { api, ApiError, download, uploadFile } from "./api";
+import { CommentsPanel, selectedAnchor, SelectToComment, useComments, type Anchor } from "./comments";
 import { Reader, TABLES } from "./reader";
 import { ShareDialog } from "./share-dialog";
 import { fail, PlaceItems, placeOf, useDocs } from "./shell";
@@ -37,6 +44,7 @@ export function Editor({ doc: initial }: { doc: DocFull }) {
   const listed = docs.find((d) => d.id === initial.id);
   const doc = listed ? { ...own, team_role: listed.team_role, folder_id: listed.folder_id } : own;
   const [blank, setBlank] = useState(() => isBlank(initial.content as { type: string }[]));
+  const comments = useComments(initial.id);
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const [title, setTitleState] = useState(initial.title);
   const [icon, setIconState] = useState(initial.icon);
@@ -258,6 +266,14 @@ export function Editor({ doc: initial }: { doc: DocFull }) {
                 : error
               : { saved: "Saved", dirty: "Editing", saving: "Saving…" }[state]}
         </span>
+        <button
+          className="td-btn"
+          aria-expanded={comments.open}
+          aria-label={`Comments, ${comments.openThreads.length} open`}
+          onClick={() => comments.setOpen(!comments.open)}
+        >
+          <MessageSquare size={14} /> {comments.openThreads.length || ""}
+        </button>
         <button className="td-btn" onClick={() => setPanel("share")}>
           <Share2 size={14} /> Share
         </button>
@@ -313,7 +329,7 @@ export function Editor({ doc: initial }: { doc: DocFull }) {
         </div>
       )}
 
-      <article className="td-page">
+      <article className="td-page" onClick={comments.onPageClick}>
         {canEdit ? (
           <DropdownMenu>
             <DropdownMenuTrigger className={icon ? "td-icon-set" : "td-icon-add"} aria-label={icon ? "Change icon" : "Add icon"}>
@@ -360,7 +376,16 @@ export function Editor({ doc: initial }: { doc: DocFull }) {
         ) : (
           <h1 className="td-title">{title || "Untitled"}</h1>
         )}
-        <BlockNoteView editor={editor} editable={canEdit} onChange={changed} theme="light" />
+        <BlockNoteView editor={editor} editable={canEdit} onChange={changed} theme="light" formattingToolbar={false}>
+          <FormattingToolbarController
+            formattingToolbar={() => (
+              <FormattingToolbar>
+                {getFormattingToolbarItems()}
+                <CommentButton key="comment" onPick={comments.start} />
+              </FormattingToolbar>
+            )}
+          />
+        </BlockNoteView>
         {canEdit && blank && (
           <section className="td-suggest" aria-label="Templates">
             <h2>Or start from a template</h2>
@@ -374,6 +399,9 @@ export function Editor({ doc: initial }: { doc: DocFull }) {
           </section>
         )}
       </article>
+
+      {!canEdit && !doc.trashed_at && <SelectToComment onPick={comments.start} />}
+      {comments.open && <CommentsPanel doc={doc} c={comments} />}
 
       {panel === "share" && <ShareDialog doc={doc} act={act} copy={copy} link={link()} onClose={() => setPanel(null)} />}
       {panel === "history" && (
@@ -390,6 +418,21 @@ export function Editor({ doc: initial }: { doc: DocFull }) {
         />
       )}
     </>
+  );
+}
+
+function CommentButton({ onPick }: { onPick: (a: Anchor) => void }) {
+  const Components = useComponentsContext()!;
+  return (
+    <Components.FormattingToolbar.Button
+      label="Comment"
+      mainTooltip="Comment"
+      icon={<MessageSquarePlus size={16} />}
+      onClick={() => {
+        const anchor = selectedAnchor();
+        if (anchor) onPick(anchor);
+      }}
+    />
   );
 }
 

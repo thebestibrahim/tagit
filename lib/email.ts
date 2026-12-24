@@ -933,3 +933,29 @@ export async function sendDocsInviteEmail(
   });
   if (error) throw new Error(error.message);
 }
+
+export async function sendDocsCommentEmail(
+  to: string,
+  opts: { from: string; title: string; body: string; quote: string | null; kind: "comment" | "reply" | "mention"; url: string }
+) {
+  const did = { comment: "commented on", reply: "replied in", mention: "mentioned you in" }[opts.kind];
+  const text = opts.body.length > 600 ? `${opts.body.slice(0, 600)}…` : opts.body;
+  const html = base(
+    `
+    ${eyebrow("Tagit Docs")}
+    ${heading(opts.kind === "mention" ? "You were mentioned" : opts.kind === "reply" ? "New reply" : "New comment")}
+    ${para(`<strong style="color:${INK};font-weight:600">${esc(opts.from)}</strong> ${did} <strong style="color:${INK};font-weight:600">${esc(opts.title)}</strong>.`)}
+    ${opts.quote ? `<p style="margin:0 0 12px;font-family:${SANS};font-size:13px;line-height:1.6;color:${MUTE}">On “${esc(opts.quote.slice(0, 200))}”</p>` : ""}
+    <div style="margin:0 0 24px;padding:16px 18px;background:${PAPER};border:1px solid ${LINE};border-radius:10px;font-family:${SANS};font-size:15px;line-height:1.6;color:${INK}">${esc(text).replace(/\n/g, "<br>")}</div>
+    ${button("Open comment", opts.url)}
+  `,
+    { preheader: esc(text.slice(0, 120)) }
+  );
+  const { error } = await resend.emails.send({
+    from: FROM,
+    to,
+    subject: `${opts.from} ${did} "${opts.title}"`.replace(/[\r\n]+/g, " "),
+    html,
+  });
+  if (error) throw new Error(error.message);
+}
