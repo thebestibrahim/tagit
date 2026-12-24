@@ -27,6 +27,7 @@ import { contentText, nameFromEmail, type DocFull } from "@/lib/docs/shared";
 import { TEMPLATES } from "@/lib/docs/templates";
 import { api, ApiError, download, uploadFile } from "./api";
 import { CommentsPanel, selectedAnchor, SelectToComment, useComments, type Anchor } from "./comments";
+import { pasteHandler } from "./paste";
 import { prepare, schema, slashItems, type DocsBlock } from "./pdf-block";
 import { Reader, TABLES } from "./reader";
 import { ShareDialog } from "./share-dialog";
@@ -63,6 +64,7 @@ export function Editor({ doc: initial }: { doc: DocFull }) {
     schema,
     initialContent: prepare(initial.content),
     tables: TABLES,
+    pasteHandler,
     uploadFile: (file: File) =>
       uploadFile(id, file).catch((err) => {
         fail(err);
