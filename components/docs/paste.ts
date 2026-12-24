@@ -1,5 +1,6 @@
 import type { BlockNoteEditorOptions } from "@blocknote/core";
 import { toast } from "sonner";
+import { splitDetails } from "@/lib/docs/collapse";
 import { notionToBlocks } from "@/lib/docs/notion";
 import type { DocsBlock, DocsEditor } from "./pdf-block";
 
@@ -37,18 +38,26 @@ export const pasteHandler: Handler = ({ event, editor: any, defaultPasteHandler 
 
   const html = data.getData("text/html");
   const plain = data.getData("text/plain");
+  // Markdown sections, which the usual Markdown reader would drop.
+  const sections = () => {
+    if (!/^\s*<details/im.test(plain)) return false;
+    editor.pasteHTML(editor.blocksToFullHTML(readMarkdown(editor, plain) as never), true);
+    return true;
+  };
   if (!html) {
+    if (sections()) return true;
     const table = tabsToTable(plain);
     if (!table) return defaultPasteHandler();
     editor.pasteHTML(table);
     return true;
   }
   const page = new DOMParser().parseFromString(html, "text/html");
-  if (!page.querySelector(RICH)) return defaultPasteHandler();
+  if (!page.querySelector(RICH)) return sections() || defaultPasteHandler();
 
   // The editor's own handler still does the reading (it knows Word's lists and
   // Excel's styles); it is given the tidied HTML in place of the original.
   const missing = tidy(page);
+  if (!page.querySelector("details") && sections()) return true;
   const tidied = new DataTransfer();
   tidied.setData("text/plain", plain);
   const office = OFFICE.exec(html);
@@ -61,6 +70,27 @@ export const pasteHandler: Handler = ({ event, editor: any, defaultPasteHandler 
 
 /** The editor recognises Office by these names, which sit on the <html> tag. */
 const OFFICE = /urn:schemas-microsoft-com:office:(word|excel)/i;
+
+/** An HTML file as blocks, tidied the same way as something pasted. */
+export function readHtml(editor: Pick<DocsEditor, "tryParseHTMLToBlocks">, html: string): DocsBlock[] {
+  const page = new DOMParser().parseFromString(html, "text/html");
+  tidy(page);
+  return editor.tryParseHTMLToBlocks(page.body.innerHTML) as DocsBlock[];
+}
+
+/** Markdown as blocks, with <details> sections kept as collapsible ones. */
+export function readMarkdown(editor: Pick<DocsEditor, "tryParseMarkdownToBlocks">, markdown: string): DocsBlock[] {
+  const read = (parts: ReturnType<typeof splitDetails>): DocsBlock[] =>
+    parts.flatMap((part): DocsBlock[] => {
+      if (typeof part === "string") return editor.tryParseMarkdownToBlocks(part) as DocsBlock[];
+      const level = Number(/<h([1-6])/i.exec(part.summary)?.[1] ?? /^(#{1,6})\s/.exec(part.summary)?.[1].length ?? 0);
+      const title = part.summary.replace(/<\/?(b|strong)>/gi, "**").replace(/<[^>]+>/g, "").replace(/^#{1,6}\s+/, "").trim();
+      const content = (editor.tryParseMarkdownToBlocks(title)[0] as { content?: unknown } | undefined)?.content ?? title;
+      const children = read(part.inside);
+      return [(level ? { type: "heading", props: { level, isToggleable: true }, content, children } : { type: "toggleListItem", content, children }) as DocsBlock];
+    });
+  return read(splitDetails(markdown));
+}
 
 /** Rows copied as tab-separated text, from Numbers for example. */
 export function tabsToTable(text: string): string | null {
@@ -192,10 +222,43 @@ export function tidy(page: Document): number {
     check(item, !!(mark[1] ?? mark[2]).trim() && mark[2] !== "☐");
   }
 
+  // Collapsible parts that are not written as <details>.
+  const section = (title: (Node | string)[], inside: Node[]) => make("details", make("summary", ...title), ...inside);
+  for (const el of all(page, "[data-node-type=expand], [data-node-type=nestedExpand]"))
+    el.replaceWith(section([el.dataset.title || "Details"], Array.from(el.childNodes)));
+  for (const el of all(page, "[data-type=details], [data-type=toggle], [data-type=collapsible], [data-type=accordion]")) {
+    const [first, ...rest] = Array.from(el.children);
+    if (el.matches("details, li, ul, ol") || !first || !rest.length) continue;
+    el.replaceWith(section(Array.from(first.childNodes), rest));
+  }
+  // A button that opens a named part of the page.
+  for (const button of all(page, "[aria-expanded][aria-controls]")) {
+    const target = page.getElementById(button.getAttribute("aria-controls")!);
+    if (!target || target.contains(button) || button.closest("li, summary, nav, td, th")) continue;
+    const heading = button.closest<HTMLElement>("h1, h2, h3, h4, h5, h6");
+    const title = heading ? make(heading.tagName.toLowerCase() as "h2", ...button.childNodes) : button.textContent?.trim() || "Details";
+    const made = section([title], Array.from(target.childNodes));
+    target.remove();
+    (heading ?? button).replaceWith(made);
+  }
+  // A heading marked as collapsible takes what follows it, up to the next one of its level.
+  for (const h of all(page, "h1, h2, h3, h4, h5, h6").reverse()) {
+    if (!folds(h) || h.closest("summary, li, td, th")) continue;
+    const inside: Element[] = [];
+    for (let n = h.nextElementSibling; n; n = n.nextElementSibling) {
+      const next = /^H([1-6])$/.exec(n.tagName) ?? /^H([1-6])$/.exec(n.querySelector(":scope > summary > :is(h1,h2,h3,h4,h5,h6)")?.tagName ?? "");
+      if (next && next[1] <= h.tagName[1]) break;
+      inside.push(n);
+    }
+    const made = make("details");
+    h.replaceWith(made);
+    made.append(make("summary", h), ...inside);
+  }
+
   // Toggles: an arrow typed or drawn before the text, or a toggle list without <details>.
   for (const item of all(page, "li")) {
     const arrow = /^\s*[▶▸►▼▾]\uFE0E?\s+/.exec(item.textContent ?? "");
-    const named = item.parentElement?.matches("ul.toggle, ul[data-type=toggleList]");
+    const named = folds(item) || item.parentElement?.matches("ul.toggle, ul[data-type=toggleList]");
     if ((!arrow && !named) || item.querySelector(":scope > details") || item.closest("td, th")) continue;
     if (arrow) cut(item, arrow[0].length);
     const inner = Array.from(item.childNodes);
@@ -247,6 +310,20 @@ export function tidy(page: Document): number {
     img.remove();
   }
   return missing;
+}
+
+/** Is this bullet or heading marked as one that opens and closes? Tools name the mark differently. */
+function folds(el: HTMLElement): boolean {
+  return (
+    /(^|[\s_-])(toggle|collapsible|collapsed|foldable)([\s_-]|$)/i.test(el.className) ||
+    Array.from(el.attributes).some(
+      ({ name, value }) =>
+        (/^data-.*toggle/.test(name) && !/^(false|tooltip|dropdown|tab|modal|pill|popover)$/i.test(value)) ||
+        (/^data-.*(collapsed|folded)$/.test(name)) ||
+        (/^data-.*(collapsible|foldable)$/.test(name) && value !== "false") ||
+        (name === "data-type" && /^toggle/i.test(value))
+    )
+  );
 }
 
 /** Removes the first n characters of an element's text, keeping its formatting. */

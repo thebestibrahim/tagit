@@ -105,11 +105,12 @@ export async function docRole(id: string, email: string): Promise<DocRole | null
   return data as DocRole | null;
 }
 
-export async function listDocs(email: string, query?: string | null, trashed = false): Promise<DocMeta[]> {
+export async function listDocs(email: string, query?: string | null, trashed = false, folder?: string | null): Promise<DocMeta[]> {
   const { data, error } = await docsDb().rpc("docs_list", {
     p_email: email,
     p_query: query?.trim().slice(0, 100) || null,
     p_trashed: trashed,
+    ...(folder && { p_folder: folder }),
   });
   if (error) throw error;
   return data as DocMeta[];
@@ -118,7 +119,7 @@ export async function listDocs(email: string, query?: string | null, trashed = f
 export async function listFolders(email: string): Promise<DocFolder[]> {
   const { data, error } = await docsDb()
     .from("docs_folders")
-    .select("id, name, scope, owner_email")
+    .select("id, name, scope, owner_email, icon, color")
     .order("name");
   if (error) throw error;
   return (data as DocFolder[]).filter((f) => f.scope === "team" || f.owner_email === email);
