@@ -24,7 +24,7 @@ export const RESERVED_SLUGS = new Set<string>([
   "settings", "billing", "features", "pricing", "about",
   "contact", "privacy", "terms", "health",
   // additional real top-level segments / reserved words
-  "control", "certificate", "dev", "register", "signin", "sign-in",
+  "control", "certificate", "dev", "docs", "register", "signin", "sign-in",
   "robots", "sitemap", "icon", "apple-icon", "favicon", "og-default",
   "well-known", "_next", "static", "public", "brand", "tagit", "www",
 ]);
