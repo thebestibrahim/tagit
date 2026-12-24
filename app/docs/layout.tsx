@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { DocsTheme } from "@/components/docs/theme";
 import "./docs.css";
 
 export const metadata: Metadata = {
@@ -10,8 +11,18 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "Tagit Docs", statusBarStyle: "default" },
 };
 
-export const viewport: Viewport = { themeColor: "#f6f4ef" };
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f6f4ef" },
+    { media: "(prefers-color-scheme: dark)", color: "#131211" },
+  ],
+};
 
 export default function DocsLayout({ children }: { children: React.ReactNode }) {
-  return <div className="td-root">{children}</div>;
+  return (
+    <div className="td-root">
+      <DocsTheme />
+      {children}
+    </div>
+  );
 }
