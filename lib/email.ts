@@ -889,3 +889,47 @@ export async function sendAccountSuspendedEmail(
 }
 
 export { APP_URL };
+
+// ── Tagit Docs (internal) ────────────────────────────────────────────────────
+// Resend reports failures in the result instead of throwing, so check it: a
+// sign-in code that never left must not look like it was sent.
+export async function sendDocsCodeEmail(to: string, code: string) {
+  const html = base(
+    `
+    ${eyebrow("Tagit Docs")}
+    ${heading("Your sign-in code")}
+    ${para("Enter this code to open Tagit Docs.")}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:24px 0 8px">
+      <tr><td align="center" style="padding:22px;background:${PAPER};border:1px solid ${LINE};border-radius:12px">
+        <div style="font-family:${MONO};font-size:34px;font-weight:600;letter-spacing:0.34em;color:${INK};padding-left:0.34em">${code}</div>
+        <div style="margin-top:10px;font-family:${MONO};font-size:10px;letter-spacing:0.14em;text-transform:uppercase;color:${MUTE}">Expires in 10 minutes</div>
+      </td></tr>
+    </table>
+    ${para(`<span style="font-size:13px;color:${MUTE}">If you didn’t ask for this, you can ignore this email.</span>`)}
+  `,
+    { preheader: "Your one-time code for Tagit Docs. Expires in 10 minutes." }
+  );
+  const text = `Your Tagit Docs sign-in code: ${code}\n\nIt expires in 10 minutes. If you didn't ask for this, you can ignore this email.`;
+  const { error } = await resend.emails.send({ from: FROM, to, subject: "Your Tagit Docs sign-in code", html, text });
+  if (error) throw new Error(error.message);
+}
+
+export async function sendDocsInviteEmail(
+  to: string,
+  opts: { from: string; title: string; role: "view" | "edit"; url: string }
+) {
+  const can = opts.role === "edit" ? "view and edit" : "view";
+  const html = base(`
+    ${eyebrow("Tagit Docs")}
+    ${heading("A document was shared with you")}
+    ${para(`<strong style="color:${INK};font-weight:600">${esc(opts.from)}</strong> invited you to ${can} <strong style="color:${INK};font-weight:600">${esc(opts.title)}</strong>.`)}
+    ${button("Open document", opts.url)}
+  `);
+  const { error } = await resend.emails.send({
+    from: FROM,
+    to,
+    subject: `${opts.from} shared "${opts.title}" with you`,
+    html,
+  });
+  if (error) throw new Error(error.message);
+}
