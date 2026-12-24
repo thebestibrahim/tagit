@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanContent, contentText, isDocsHost, nameFromEmail, remapFiles, teamEmail, withShareToken } from "@/lib/docs/shared";
+import { cleanContent, contentText, greetingName, isDocsHost, nameFromEmail, remapFiles, teamEmail, withShareToken } from "@/lib/docs/shared";
 import { TEMPLATES } from "@/lib/docs/templates";
 
 describe("teamEmail", () => {
@@ -46,6 +46,11 @@ describe("contentText", () => {
   });
 });
 
+it("indexes every template, so a new page is searchable at once", () => {
+  for (const t of TEMPLATES) expect(contentText(t.content).length).toBeGreaterThan(60);
+  expect(contentText(TEMPLATES[0].content)).toContain("How much we trust it");
+});
+
 describe("file links", () => {
   const id = "11111111-1111-4111-8111-111111111111";
   const doc = [{ type: "image", props: { url: `/api/docs/files/${id}` } }];
@@ -62,4 +67,10 @@ it("names people and recognises the docs host", () => {
 it("templates have unique ids and no em or en dashes", () => {
   expect(new Set(TEMPLATES.map((t) => t.id)).size).toBe(TEMPLATES.length);
   expect(JSON.stringify(TEMPLATES)).not.toMatch(/[–—]/);
+});
+
+it("greets people by name but not shared inboxes", () => {
+  expect(greetingName({ email: "daniel@tagitlux.com", name: "Daniel Ade" })).toBe("Daniel");
+  expect(greetingName({ email: "info@tagitlux.com", name: "Info" })).toBe("");
+  expect(greetingName({ email: "info@tagitlux.com", name: "Fawaz Ibrahim" })).toBe("Fawaz");
 });

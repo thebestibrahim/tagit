@@ -54,6 +54,14 @@ export function nameFromEmail(email: string): string {
     .join(" ");
 }
 
+const ROLE_INBOX = /^(info|business|hello|support|admin|team|sales|contact)@/;
+
+/** What to call someone in a greeting. Shared inboxes get no name. */
+export function greetingName(user: DocUser): string {
+  if (ROLE_INBOX.test(user.email) && user.name === nameFromEmail(user.email)) return "";
+  return user.name.split(" ")[0];
+}
+
 const SAFE_URL = /^(https?:|mailto:|tel:|\/(?!\/)|#)/i;
 
 /** Drops link and media URLs with schemes a browser could execute. */
@@ -76,6 +84,7 @@ export function cleanContent<T>(value: T): T {
 export function contentText(value: unknown): string {
   const parts: string[] = [];
   const walk = (v: unknown) => {
+    if (typeof v === "string") return void parts.push(v); // templates use plain strings
     if (Array.isArray(v)) return v.forEach(walk);
     if (!v || typeof v !== "object") return;
     const node = v as Record<string, unknown>;
@@ -87,7 +96,7 @@ export function contentText(value: unknown): string {
     walk(node.rows);
     walk(node.cells);
     walk(node.children);
-    if (typeof node.type === "string" && node.id) parts.push("\n");
+    if (node.props || node.id) parts.push("\n");
   };
   walk(value);
   return parts.join(" ").replace(/[ \t]+/g, " ").replace(/ ?\n ?/g, "\n").trim().slice(0, 200_000);

@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Check, ChevronRight, Copy, FileText, Folder, FolderInput, FolderPlus, Lock, LogOut, Menu, MoreHorizontal, Pencil, Plus, Search, Trash2, Users, X } from "lucide-react";
+import { Check, ChevronRight, Copy, FileText, Folder, FolderInput, FolderPlus, Home as HomeIcon, Lock, LogOut, Menu, MoreHorizontal, Pencil, Plus, Search, Trash2, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { Wordmark } from "@/components/ui/Wordmark";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { DocFolder, DocMeta, DocUser } from "@/lib/docs/shared";
 import { api } from "./api";
+import { InstallApp } from "./install";
 
 type NewDoc = { template?: string; team?: boolean; folderId?: string; title?: string };
 /** Where a document lives: a section, and maybe a folder inside it. */
@@ -36,6 +37,7 @@ type Ctx = {
   moveDoc: (id: string, place: Place) => Promise<void>;
   duplicateDoc: (id: string) => Promise<void>;
   trashDoc: (id: string) => Promise<void>;
+  openSearch: () => void;
   newFolder: (scope: Place["scope"], then?: (folderId: string) => void) => void;
   /** The open editor puts its save here, so actions never outrun typing. */
   onFlush: (save: (() => Promise<void>) | null) => void;
@@ -63,6 +65,7 @@ export function Shell({
 }) {
   const router = useRouter();
   const pathname = usePathname();
+  const onHome = pathname === (base || "/") || pathname === "/docs";
   const [docs, setDocs] = useState(initialDocs);
   const [folders, setFolders] = useState(initialFolders);
   const [name, setName] = useState(user.name);
@@ -150,6 +153,7 @@ export function Shell({
     [base, refresh, router]
   );
 
+  const openSearch = useCallback(() => setSearching(true), []);
   const newFolder = useCallback((scope: Place["scope"], then?: (id: string) => void) => setNaming({ kind: "folder", scope, then }), []);
 
   useEffect(() => {
@@ -164,8 +168,8 @@ export function Shell({
   }, []);
 
   const ctx = useMemo(
-    () => ({ user: { ...user, name }, base, docs, folders, refresh, patchDoc, createDoc, moveDoc, duplicateDoc, trashDoc, newFolder, onFlush }),
-    [user, name, base, docs, folders, refresh, patchDoc, createDoc, moveDoc, duplicateDoc, trashDoc, newFolder, onFlush]
+    () => ({ user: { ...user, name }, base, docs, folders, refresh, patchDoc, createDoc, moveDoc, duplicateDoc, trashDoc, openSearch, newFolder, onFlush }),
+    [user, name, base, docs, folders, refresh, patchDoc, createDoc, moveDoc, duplicateDoc, trashDoc, openSearch, newFolder, onFlush]
   );
 
   const tree = (scope: "private" | "team", title: string) => {
@@ -216,6 +220,13 @@ export function Shell({
               <X size={16} />
             </button>
           </div>
+          <Link
+            href={base || "/"}
+            className={onHome ? "td-side-item td-active" : "td-side-item"}
+            aria-current={onHome ? "page" : undefined}
+          >
+            <HomeIcon size={15} /> Home
+          </Link>
           <button className="td-side-item" onClick={() => setSearching(true)}>
             <Search size={15} /> Search <kbd>⌘P</kbd>
           </button>
@@ -242,6 +253,7 @@ export function Shell({
             )}
           </nav>
           <div className="td-side-foot">
+            <InstallApp base={base} />
             <Link className={pathname.endsWith("/trash") ? "td-side-item td-active" : "td-side-item"} href={`${base}/trash`}>
               <Trash2 size={15} /> Trash
             </Link>
@@ -313,8 +325,40 @@ export const placeOf = (d: Pick<DocMeta, "team_role" | "folder_id">): Place => (
   folderId: d.folder_id,
 });
 
+/** Move, duplicate, delete. Appears beside a document wherever it is listed. */
+export function DocMenu({ doc }: { doc: DocMeta }) {
+  const { moveDoc, duplicateDoc, trashDoc } = useDocs();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger className="td-icon-btn td-row-menu" aria-label={`Options for ${doc.title || "Untitled"}`}>
+        <MoreHorizontal size={14} />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="w-52">
+        {doc.role === "owner" && (
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>
+              <FolderInput /> Move to
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent className="w-60">
+              <PlaceItems current={placeOf(doc)} onPick={(p) => moveDoc(doc.id, p)} />
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        )}
+        <DropdownMenuItem onClick={() => duplicateDoc(doc.id)}>
+          <Copy /> Duplicate
+        </DropdownMenuItem>
+        {doc.role === "owner" && (
+          <DropdownMenuItem variant="destructive" onClick={() => trashDoc(doc.id)}>
+            <Trash2 /> Delete
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 function DocRow({ doc }: { doc: DocMeta }) {
-  const { base, moveDoc, duplicateDoc, trashDoc } = useDocs();
+  const { base } = useDocs();
   const active = usePathname().endsWith(`/d/${doc.id}`);
   return (
     <div className="td-folder">
@@ -327,31 +371,7 @@ function DocRow({ doc }: { doc: DocMeta }) {
         <DocIcon icon={doc.icon} />
         <span className="td-ellipsis">{doc.title || "Untitled"}</span>
       </Link>
-      <DropdownMenu>
-        <DropdownMenuTrigger className="td-icon-btn td-row-menu" aria-label={`Options for ${doc.title || "Untitled"}`}>
-          <MoreHorizontal size={14} />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent className="w-52">
-          {doc.role === "owner" && (
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger>
-                <FolderInput /> Move to
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent className="w-60">
-                <PlaceItems current={placeOf(doc)} onPick={(p) => moveDoc(doc.id, p)} />
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
-          )}
-          <DropdownMenuItem onClick={() => duplicateDoc(doc.id)}>
-            <Copy /> Duplicate
-          </DropdownMenuItem>
-          {doc.role === "owner" && (
-            <DropdownMenuItem variant="destructive" onClick={() => trashDoc(doc.id)}>
-              <Trash2 /> Delete
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <DocMenu doc={doc} />
     </div>
   );
 }
