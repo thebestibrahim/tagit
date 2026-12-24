@@ -1,10 +1,10 @@
 import { createServiceClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import { Plus, Package, Inbox, Layers } from "lucide-react";
-import BatchActions from "./BatchActions";
+import OrderActions from "./OrderActions";
 import BatchRowActions from "./BatchRowActions";
 
-import { batchQuantityLabel, BATCH_TYPE_BADGE, prettyBatchStatus } from "@/components/company/batch-display";
+import { batchQuantityLabel, BATCH_TYPE_BADGE, BATCH_STATUS_STYLES, adminBatchStatus } from "@/components/company/batch-display";
 import Pagination from "@/components/ui/Pagination";
 import type { BatchType } from "@/types/database";
 import LocalTime from "@/components/ui/LocalTime";
@@ -17,20 +17,11 @@ type Batch = {
   cards_quantity: number;
   batch_type: BatchType;
   batch_name: string | null;
-  status: "pending" | "awaiting_payment" | "processing" | "generated" | "written" | "shipped";
+  status: string;
   notes: string | null;
   created_at: string;
   shipped_at: string | null;
   companies: { name: string } | null;
-};
-
-const STATUS_STYLES: Record<string, { bg: string; color: string }> = {
-  pending:          { bg: "var(--color-cream)",     color: "var(--color-slate)" },
-  awaiting_payment: { bg: "var(--color-soft-gold)", color: "var(--color-deep-gold)" },
-  processing:       { bg: "#EFF6FF",                color: "#1D4ED8" },
-  generated:        { bg: "var(--color-soft-gold)", color: "var(--color-deep-gold)" },
-  written:          { bg: "#EFF6FF",                color: "#1D4ED8" },
-  shipped:          { bg: "#ECFDF5",                color: "#065F46" },
 };
 
 const PER_PAGE = 25;
@@ -63,15 +54,15 @@ export default async function AdminBatchesPage({
       <div className="flex items-start justify-between mb-8">
         <div>
           <h1 className="page-title">
-            Tag Batches
+            Orders
           </h1>
           <p className="page-desc">
             {pending.length > 0 && (
               <span style={{ color: "var(--color-gold)", fontWeight: 600 }}>
-                {pending.length} pending request{pending.length !== 1 ? "s" : ""} ·{" "}
+                {pending.length} to review ·{" "}
               </span>
             )}
-            {processed.length} batch{processed.length !== 1 ? "es" : ""} generated
+            {allProcessed.length} other order{allProcessed.length !== 1 ? "s" : ""}
           </p>
         </div>
         <Link
@@ -95,7 +86,7 @@ export default async function AdminBatchesPage({
           <div className="flex items-center gap-2 mb-3">
             <Inbox size={14} style={{ color: "var(--color-gold)" }} />
             <h2 className="font-semibold" style={{ fontSize: "var(--text-body-sm)", color: "var(--color-charcoal)" }}>
-              Pending requests
+              To review
             </h2>
             <span
               className="px-2 py-0.5 rounded-full font-semibold"
@@ -162,7 +153,7 @@ export default async function AdminBatchesPage({
                       )}
                     </div>
                   </div>
-                  <BatchActions batchId={batch.id} batchSize={batch.batch_size} />
+                  <OrderActions batchId={batch.id} status={batch.status} />
                 </div>
               </div>
             ))}
@@ -174,7 +165,7 @@ export default async function AdminBatchesPage({
       <div>
         {pending.length > 0 && (
           <h2 className="font-semibold mb-3" style={{ fontSize: "var(--text-body-sm)", color: "var(--color-charcoal)" }}>
-            Generated batches
+            All other orders
           </h2>
         )}
         <div
@@ -185,7 +176,7 @@ export default async function AdminBatchesPage({
             <div className="py-16 text-center" style={{ color: "var(--color-mist)" }}>
               <Package size={32} className="mx-auto mb-3 opacity-30" />
               <p style={{ fontSize: "var(--text-body-sm)" }}>
-                {pending.length > 0 ? "Approve a request to generate your first batch" : "No batches generated yet"}
+                {pending.length > 0 ? "Approved orders appear here" : "No batches generated yet"}
               </p>
               {pending.length === 0 && (
                 <Link
@@ -214,7 +205,7 @@ export default async function AdminBatchesPage({
               </thead>
               <tbody>
                 {processed.map((batch, i) => {
-                  const s = STATUS_STYLES[batch.status] ?? STATUS_STYLES.pending;
+                  const s = BATCH_STATUS_STYLES[batch.status] ?? BATCH_STATUS_STYLES.pending;
                   return (
                     <tr
                       key={batch.id}
@@ -262,7 +253,7 @@ export default async function AdminBatchesPage({
                           className="px-2.5 py-1 rounded-full text-micro font-medium"
                           style={{ backgroundColor: s.bg, color: s.color }}
                         >
-                          {prettyBatchStatus(batch.status)}
+                          {adminBatchStatus(batch.status)}
                         </span>
                       </td>
                       <td className="px-4 py-3">

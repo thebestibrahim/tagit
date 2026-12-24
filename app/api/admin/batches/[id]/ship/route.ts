@@ -2,6 +2,7 @@ import { createClient as createServerClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { log } from "@/lib/logger";
 import { NextResponse } from "next/server";
+import { notifyOrder } from "@/lib/orders/notify";
 
 export async function POST(
   _request: Request,
@@ -50,14 +51,18 @@ export async function POST(
     return NextResponse.json({ error: "Failed to update tags." }, { status: 500 });
   }
 
-  const { error: batchError } = await admin
+  const { data: moved, error: batchError } = await admin
     .from("tag_batches")
     .update({ status: "shipped", shipped_at: new Date().toISOString() })
-    .eq("id", batchId);
+    .eq("id", batchId)
+    .in("status", ["generated", "written"])
+    .select("id");
 
   if (batchError) {
     return NextResponse.json({ error: batchError.message }, { status: 500 });
   }
+
+  if (moved?.length) await notifyOrder(admin, batchId, "shipped");
 
   return NextResponse.json({ success: true });
 }

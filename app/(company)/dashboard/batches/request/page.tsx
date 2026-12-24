@@ -7,6 +7,11 @@ import { toast } from "sonner";
 import { Loader2, ArrowLeft } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { MINIMUM_ORDER, type ChipUsage } from "@/lib/billing/limits";
+import { applyDiscount, formatNaira, getPricePerUnit } from "@/lib/billing/pricing";
+import { DELIVERY_NOTE, PAYMENT_WINDOW_DAYS } from "@/lib/orders/shared";
+import type { VolumeTier } from "@/types/database";
+
+type Pricing = { tagTiers: VolumeTier[]; cardTiers: VolumeTier[]; discount: { percentage: number } | null };
 
 // Industry selection was removed from the batch request flow (it was a required
 // field causing avoidable friction/bugs). Orders now default to "other"; the
@@ -27,6 +32,15 @@ export default function BatchRequestPage() {
   const [loading, setLoading] = useState(false);
   const [chips, setChips] = useState<{ tags: ChipUsage; cards: ChipUsage } | null>(null);
   const [upgradeMsg, setUpgradeMsg] = useState<string | null>(null);
+
+  const [pricing, setPricing] = useState<Pricing | null>(null);
+
+  useEffect(() => {
+    fetch("/api/company/batch-request")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d?.tagTiers) setPricing(d); })
+      .catch(() => {});
+  }, []);
 
   // Load the brand's lifetime tag allowance so we can show remaining counts
   // and stop an order the server would reject anyway.
@@ -94,8 +108,8 @@ export default function BatchRequestPage() {
       toast.error(json.error ?? "Failed to submit request.");
       return;
     }
-    toast.success("Batch request submitted! We'll be in touch shortly.");
-    router.push("/dashboard/batches");
+    toast.success("Order sent. We will email you once it is approved.");
+    router.push(`/dashboard/id-keys/batches/${json.batch_id}`);
   }
 
   return (
@@ -200,9 +214,15 @@ export default function BatchRequestPage() {
           />
         </div>
 
+        <PriceSummary
+          pricing={pricing}
+          tags={needsTags ? parseInt(quantity, 10) || 0 : 0}
+          cards={needsCards ? parseInt(cardsQuantity, 10) || 0 : 0}
+        />
+
         <div className="pt-2" style={{ borderTop: "1px solid var(--app-edge)" }}>
           <p className="text-caption mt-5 mb-4" style={{ color: "var(--app-body)", maxWidth: "60ch", lineHeight: 1.6 }}>
-            We&apos;ll confirm the details, price and timing with you before anything is made. Most batches ship in 5 to 10 working days.
+            You pay nothing yet. We check your order first and email you the final price once it is approved. You then have {PAYMENT_WINDOW_DAYS} days to pay. {DELIVERY_NOTE}
           </p>
           <button
             type="submit"
@@ -211,11 +231,55 @@ export default function BatchRequestPage() {
             style={{ height: 46 }}
           >
             {loading && <Loader2 size={14} className="animate-spin" aria-hidden />}
-            {loading ? "Sending request" : tagsBlocked || cardsBlocked ? "Plan limit reached" : "Send batch request"}
+            {loading ? "Sending request" : tagsBlocked || cardsBlocked ? "Plan limit reached" : "Send order for approval"}
           </button>
         </div>
       </form>
     </div>
+  );
+}
+
+function PriceSummary({ pricing, tags, cards }: { pricing: Pricing | null; tags: number; cards: number }) {
+  if (!pricing || (tags < MINIMUM_ORDER && cards < MINIMUM_ORDER)) return null;
+
+  let lines: { label: string; total: number }[];
+  try {
+    lines = [
+      { qty: tags, tiers: pricing.tagTiers, noun: "tags" },
+      { qty: cards, tiers: pricing.cardTiers, noun: "cards" },
+    ]
+      .filter((l) => l.qty >= MINIMUM_ORDER)
+      .map((l) => {
+        const unit = getPricePerUnit(l.qty, l.tiers);
+        return { label: `${l.qty.toLocaleString()} ${l.noun} at ${formatNaira(unit)}`, total: l.qty * unit };
+      });
+  } catch {
+    return null; // no price tier for this quantity
+  }
+
+  const subtotal = lines.reduce((sum, l) => sum + l.total, 0);
+  const percentage = pricing.discount?.percentage ?? 0;
+  const { discountAmount, finalAmount } = applyDiscount(subtotal, percentage);
+
+  return (
+    <dl className="rounded-xl p-5 space-y-2 text-body-sm" style={{ border: "1px solid var(--app-edge)" }} aria-live="polite">
+      {lines.map((l) => (
+        <div key={l.label} className="flex justify-between gap-4">
+          <dt style={{ color: "var(--app-body)" }}>{l.label}</dt>
+          <dd className="tabular-nums" style={{ color: "var(--color-onyx)" }}>{formatNaira(l.total)}</dd>
+        </div>
+      ))}
+      {discountAmount > 0 && (
+        <div className="flex justify-between gap-4" style={{ color: "var(--color-deep-gold)" }}>
+          <dt>Discount ({percentage}% off)</dt>
+          <dd className="tabular-nums">-{formatNaira(discountAmount)}</dd>
+        </div>
+      )}
+      <div className="flex justify-between gap-4 pt-2 font-semibold" style={{ color: "var(--color-onyx)", borderTop: "1px solid var(--app-edge)" }}>
+        <dt>Estimated price</dt>
+        <dd className="tabular-nums">{formatNaira(finalAmount)}</dd>
+      </div>
+    </dl>
   );
 }
 

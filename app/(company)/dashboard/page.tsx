@@ -38,6 +38,7 @@ export default async function CompanyOverviewPage() {
     { data: discountData },
     { data: openInvoiceData },
     { data: recentClaimsData },
+    { data: toPayData },
   ] = await Promise.all([
     supabase.from("tags").select("id, status").eq("company_id", user.id),
     supabase.from("products").select("id").eq("company_id", user.id),
@@ -45,13 +46,14 @@ export default async function CompanyOverviewPage() {
     supabase.from("tag_batches").select("id", { count: "exact", head: true }).eq("company_id", user.id),
     supabase.from("subscriptions").select("*, plans(name, monthly_price)").eq("company_id", user.id).maybeSingle(),
     supabase.from("discounts").select("*").eq("company_id", user.id).eq("is_active", true),
-    supabase.from("invoices").select("id, amount, status, paystack_payment_link, due_date").eq("company_id", user.id).in("status", ["sent", "overdue"]).order("created_at", { ascending: false }).limit(1),
+    supabase.from("invoices").select("id, amount, status, paystack_payment_link, due_date").eq("company_id", user.id).neq("type", "batch").in("status", ["sent", "overdue"]).order("created_at", { ascending: false }).limit(1),
     supabase
       .from("ownership_claims")
       .select("id, claimant_name, status, created_at, tags!inner(short_id, company_id, products(name))")
       .eq("tags.company_id", user.id)
       .order("created_at", { ascending: false })
       .limit(5),
+    supabase.from("tag_batches").select("id, batch_name").eq("company_id", user.id).eq("status", "awaiting_payment").order("created_at", { ascending: true }),
   ]);
 
   const sub = (subData as SubWithPlan | null) ?? null;
@@ -161,6 +163,21 @@ export default async function CompanyOverviewPage() {
       </div>
 
       <PlanStatus sub={sub} subDiscount={subDiscount} openInvoice={openInvoice} />
+
+      {(toPayData ?? []).map((order) => (
+        <Link key={order.id} href={`/dashboard/id-keys/batches/${order.id}`} className="ov-attention mb-6">
+          <span className="ov-attention-dot" aria-hidden />
+          <span className="flex-1">
+            <span className="block font-medium" style={{ color: "var(--color-onyx)" }}>
+              Your order{order.batch_name ? ` "${order.batch_name}"` : ""} is approved
+            </span>
+            <span className="block text-body-sm" style={{ color: "var(--app-body)" }}>
+              Pay to start production.
+            </span>
+          </span>
+          <ArrowRight size={16} aria-hidden style={{ color: "var(--app-body)" }} />
+        </Link>
+      ))}
 
       {pending > 0 && (
         <Link href="/dashboard/ownership" className="ov-attention mb-6">

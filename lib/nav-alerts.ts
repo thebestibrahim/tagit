@@ -22,9 +22,6 @@ export interface AdminNavAlerts {
   batches: boolean;
 }
 
-// Admin: a batch awaiting payment for longer than this many days is flagged.
-const AWAITING_PAYMENT_ALERT_DAYS = 2;
-
 const brandCache = new Map<string, Cached<BrandNavAlerts>>();
 let adminCache: Cached<AdminNavAlerts> | null = null;
 
@@ -48,6 +45,7 @@ export async function getBrandNavAlerts(companyId: string): Promise<BrandNavAler
       .select("id", { count: "exact", head: true })
       .eq("company_id", companyId)
       .eq("status", "sent")
+      .neq("type", "batch")
       .lte("due_date", today),
     admin.from("tags").select("id").eq("company_id", companyId),
   ]);
@@ -74,28 +72,24 @@ export async function getBrandNavAlerts(companyId: string): Promise<BrandNavAler
 }
 
 // Admin dashboard: Companies dot (a company awaiting approval), Billing dot
-// (any past_due/suspended subscription), Batches dot (a batch awaiting payment
-// for more than AWAITING_PAYMENT_ALERT_DAYS).
+// (any past_due/suspended subscription), Batches dot (an order waiting on us).
 export async function getAdminNavAlerts(): Promise<AdminNavAlerts> {
   if (adminCache && Date.now() - adminCache.at < TTL_MS) return adminCache.data;
 
   const admin = createAdminClient();
-  const staleBefore = new Date(Date.now() - AWAITING_PAYMENT_ALERT_DAYS * 86400000).toISOString();
-
-  const [{ count: pendingCompanies }, { data: pastDueSubs }, { count: staleBatches }] = await Promise.all([
+  const [{ count: pendingCompanies }, { data: pastDueSubs }, { count: ordersToDo }] = await Promise.all([
     admin.from("companies").select("id", { count: "exact", head: true }).eq("status", "pending"),
     admin.from("subscriptions").select("id").in("status", ["past_due", "suspended"]).limit(1),
     admin
       .from("tag_batches")
       .select("id", { count: "exact", head: true })
-      .eq("status", "awaiting_payment")
-      .lt("created_at", staleBefore),
+      .in("status", ["pending", "processing", "generated", "written"]),
   ]);
 
   const data: AdminNavAlerts = {
     companies: (pendingCompanies ?? 0) > 0,
     billing: (pastDueSubs ?? []).length > 0,
-    batches: (staleBatches ?? 0) > 0,
+    batches: (ordersToDo ?? 0) > 0,
   };
   adminCache = { at: Date.now(), data };
   return data;

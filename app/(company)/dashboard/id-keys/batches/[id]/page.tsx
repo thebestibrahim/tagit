@@ -1,10 +1,13 @@
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import OrderTimeline from "@/components/orders/OrderTimeline";
+import OrderPayment from "@/components/orders/OrderPayment";
 import { getUser } from "@/lib/auth";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Layers } from "lucide-react";
 import IDKeyTable, { type IDKeyRow } from "@/components/company/IDKeyTable";
-import { batchQuantityLabel, BATCH_TYPE_BADGE, BATCH_STATUS_STYLES, BATCH_STATUS_LABELS, prettyBatchStatus, type BatchRow } from "@/components/company/batch-display";
+import { batchQuantityLabel, BATCH_TYPE_BADGE, BATCH_STATUS_STYLES, prettyBatchStatus, type BatchRow } from "@/components/company/batch-display";
 import LocalTime from "@/components/ui/LocalTime";
 
 export default async function BatchDetailPage({
@@ -20,12 +23,24 @@ export default async function BatchDetailPage({
 
   const { data: batchData } = await supabase
     .from("tag_batches")
-    .select("id, industry, batch_size, cards_quantity, batch_type, batch_name, status, notes, created_at, shipped_at, company_id")
+    .select("id, industry, batch_size, cards_quantity, batch_type, batch_name, status, notes, created_at, shipped_at, company_id, reviewed_at, closed_at, close_reason")
     .eq("id", id)
     .single();
 
-  const batch = batchData as (BatchRow & { company_id: string }) | null;
+  const batch = batchData as
+    | (BatchRow & { company_id: string; reviewed_at: string | null; closed_at: string | null; close_reason: string | null })
+    | null;
   if (!batch || batch.company_id !== user.id) notFound();
+
+  // Ownership was checked above, so reading this order's invoice is safe.
+  const { data: invoiceData } = await createAdminClient()
+    .from("invoices")
+    .select("id, amount, status, due_date, paid_at")
+    .eq("batch_id", id)
+    .neq("status", "cancelled")
+    .order("created_at", { ascending: false })
+    .limit(1);
+  const invoice = invoiceData?.[0] ?? null;
 
   const { data: tagData } = await supabase
     .from("tags")
@@ -48,7 +63,7 @@ export default async function BatchDetailPage({
         style={{ fontSize: "var(--text-body-sm)", color: "var(--color-slate)", textDecoration: "none" }}
       >
         <ArrowLeft size={14} />
-        Back to batches
+        Back to orders
       </Link>
 
       <div className="card-raised rounded-2xl p-6 mb-8 flex items-start gap-4">
@@ -68,7 +83,7 @@ export default async function BatchDetailPage({
             </span>
           </div>
           <p style={{ fontSize: "var(--text-body-sm)", color: "var(--color-slate)" }}>
-            {batchQuantityLabel(batch)} · {BATCH_STATUS_LABELS[batch.status] ?? prettyBatchStatus(batch.status)}
+            {batchQuantityLabel(batch)}
           </p>
           <p className="mt-1" style={{ fontSize: "var(--text-caption)", color: "var(--color-mist)" }}>
             Ordered <LocalTime iso={batch.created_at} pattern="MMM d, yyyy" />
@@ -84,7 +99,11 @@ export default async function BatchDetailPage({
         </div>
       </div>
 
-      {batch.batch_type !== "cards" && (
+      <OrderPayment orderId={batch.id} status={batch.status} invoice={invoice} />
+      <OrderTimeline order={{ ...batch, paid_at: invoice?.paid_at ?? null }} />
+
+      {/* Tags and cards appear once they have been made. */}
+      {rows.length > 0 && batch.batch_type !== "cards" && (
         <section className="mb-8">
           <h2 className="font-semibold mb-3" style={{ fontSize: "var(--text-body)", color: "var(--color-charcoal)" }}>
             Tags <span style={{ color: "var(--color-mist)", fontWeight: 400 }}>({tagRows.length})</span>
@@ -95,7 +114,7 @@ export default async function BatchDetailPage({
         </section>
       )}
 
-      {batch.batch_type !== "tags" && (
+      {rows.length > 0 && batch.batch_type !== "tags" && (
         <section>
           <h2 className="font-semibold mb-3" style={{ fontSize: "var(--text-body)", color: "var(--color-charcoal)" }}>
             Cards <span style={{ color: "var(--color-mist)", fontWeight: 400 }}>({cardRows.length})</span>

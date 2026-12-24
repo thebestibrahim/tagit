@@ -10,6 +10,13 @@ import { settleInvoice } from "@/lib/billing/settle";
 // immediately — independent of the async dashboard webhook. Then we redirect to
 // the invoice (which now shows Paid). Settlement is idempotent, so if the
 // webhook also fires there is no double-processing.
+// Paying for an order returns to the order; anything else to its invoice.
+function backTo(invoice: { id: string; batch_id: string | null }) {
+  return invoice.batch_id
+    ? `/dashboard/id-keys/batches/${invoice.batch_id}`
+    : `/dashboard/features/invoices/${invoice.id}`;
+}
+
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const reference = url.searchParams.get("reference") ?? url.searchParams.get("trxref");
@@ -44,11 +51,11 @@ export async function GET(request: Request) {
         amount: verified.amount ?? invoice.amount,
         payload: { source: "callback" },
       });
-      return NextResponse.redirect(new URL(`/dashboard/features/invoices/${invoice.id}?paid=1`, url.origin));
+      return NextResponse.redirect(new URL(`${backTo(invoice)}?paid=1`, url.origin));
     }
 
-    // Not successful (abandoned/failed): send them back to the invoice as-is.
-    return NextResponse.redirect(new URL(`/dashboard/features/invoices/${invoice.id}`, url.origin));
+    // Not successful (abandoned/failed): send them back as they were.
+    return NextResponse.redirect(new URL(backTo(invoice), url.origin));
   } catch (err) {
     log.error("billing/callback", "Callback processing failed", err);
     return NextResponse.redirect(billingHome);

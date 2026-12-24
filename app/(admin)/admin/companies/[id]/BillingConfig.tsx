@@ -461,7 +461,7 @@ function fmtFull(iso: string): string {
 function CyclePanel({ data }: { data: BillingData }) {
   const sub = data.subscription;
   const open = pickOpenInvoice(
-    data.invoices.map((i) => ({ id: i.id, status: i.status, due_date: i.due_date, created_at: i.created_at, amount: i.amount }))
+    data.invoices.map((i) => ({ type: i.type, id: i.id, status: i.status, due_date: i.due_date, created_at: i.created_at, amount: i.amount }))
   );
   const pos = billingCyclePosition(
     sub ? { status: sub.status, trial_ends_at: sub.trial_ends_at, current_period_end: sub.current_period_end } : null,

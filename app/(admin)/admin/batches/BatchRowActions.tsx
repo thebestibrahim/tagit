@@ -6,7 +6,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { Loader2, Truck, Layers, ArrowRight } from "lucide-react";
 
-// Per-row fulfilment actions for batches that have moved past payment.
+// Per-row fulfilment actions for orders that have been paid for.
 //   processing (paid) → generate tag records          → generated
 //   generated          → write each link (detail page) → written
 //   written            → mark chips shipped            → shipped
@@ -26,7 +26,7 @@ export default function BatchRowActions({
 
   async function generate() {
     setLoading(true);
-    const res = await fetch(`/api/admin/batches/${batchId}/approve`, { method: "POST" });
+    const res = await fetch(`/api/admin/batches/${batchId}/generate`, { method: "POST" });
     const json = await res.json().catch(() => ({}));
     setLoading(false);
     if (!res.ok) { toast.error(json.error ?? "Generation failed"); return; }
@@ -47,7 +47,7 @@ export default function BatchRowActions({
   if (status === "processing") {
     return (
       <ActionButton onClick={generate} loading={loading} icon={<Layers size={12} />}>
-        Generate chips
+        Generate tags
       </ActionButton>
     );
   }

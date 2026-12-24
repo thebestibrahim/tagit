@@ -705,18 +705,37 @@ export async function sendPlanActivationEmail(
   await resend.emails.send({ from: FROM, to, subject: `Welcome to Tagit — your ${opts.planName} plan`, html, attachments: invoiceAttachments(opts) });
 }
 
+// Plain order updates (received, shipped, declined and so on).
+export async function sendOrderEmail(
+  to: string,
+  opts: { subject: string; heading: string; lines: string[]; link: { text: string; url: string } }
+) {
+  const html = base(
+    `
+    ${eyebrow("Your order")}
+    ${heading(esc(opts.heading))}
+    ${opts.lines.map((l) => para(esc(l))).join("")}
+    ${button(opts.link.text, opts.link.url)}
+  `,
+    { preheader: esc(opts.lines[0]) }
+  );
+  // Resend reports failures in its result instead of throwing.
+  const { error } = await resend.emails.send({ from: FROM, to, replyTo: "info@tagitlux.com", subject: opts.subject, html });
+  if (error) throw new Error(error.message);
+}
+
 export async function sendBatchInvoiceEmail(to: string, opts: InvoiceEmailOpts) {
   const html = base(
     `
     ${eyebrow(`Invoice ${opts.invoiceNumber}`)}
-    ${heading("Invoice for your tag order")}
-    ${para(`${opts.companyName}, here is the invoice for your tag order. Your batch will be produced and dispatched once payment is received.`)}
+    ${heading("Your order is approved")}
+    ${para(`${opts.companyName}, we have approved your order. Pay below and we will start making it. It usually takes 5 to 10 working days, longer if there are any issues.`)}
     ${invoiceTable(opts)}
-    <p style="margin:20px 0 0;font-family:${SANS};font-size:13px;color:${MUTE}">Please pay by ${fmtDate(opts.dueDate)} so we can ship your tags.</p>
+    <p style="margin:20px 0 0;font-family:${SANS};font-size:13px;color:${MUTE}">Please pay by ${fmtDate(opts.dueDate)}. After that the order is cancelled and nothing is owed.</p>
   `,
-    { preheader: `Invoice for your tag order — ${formatNaira(opts.amount)}` }
+    { preheader: `Order approved. ${formatNaira(opts.amount)} to pay.` }
   );
-  await resend.emails.send({ from: FROM, to, subject: `Invoice for your tag order — ${opts.invoiceNumber}`, html, attachments: invoiceAttachments(opts) });
+  await resend.emails.send({ from: FROM, to, subject: `Order approved, ready to pay (${opts.invoiceNumber})`, html, attachments: invoiceAttachments(opts) });
 }
 
 // Payment receipt — sent when an invoice is settled. Doubles as the brand's
@@ -740,7 +759,7 @@ export async function sendPaymentConfirmedEmail(
 ) {
   const what =
     opts.type === "batch"
-      ? "Your tag order is now approved and will be processed."
+      ? "We are now making your order. It usually takes 5 to 10 working days, longer if there are any issues."
       : opts.periodLabel
       ? `Your subscription is active for ${opts.periodLabel}.`
       : "Your subscription is active.";

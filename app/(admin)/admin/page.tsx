@@ -21,7 +21,7 @@ export default async function AdminOverviewPage() {
     supabase
       .from("tag_batches")
       .select("id, batch_name, batch_size, cards_quantity, batch_type, status, created_at, companies(name)")
-      .in("status", ["pending", "awaiting_payment"])
+      .in("status", ["pending", "processing", "generated", "written"])
       .order("created_at", { ascending: true }),
     supabase
       .from("subscriptions")
@@ -46,8 +46,13 @@ export default async function AdminOverviewPage() {
   const newInquiries = inquiriesResult.count ?? 0;
 
   const pendingCompanies = companies.filter((c) => c.status === "pending");
-  const batchRequests = batches.filter((b) => b.status === "pending");
-  const awaitingPayment = batches.filter((b) => b.status === "awaiting_payment");
+  // Every order waiting on Tagit, with the one thing it is waiting for.
+  const nextStep: Record<string, string> = {
+    pending: "Review an order from",
+    processing: "Make the paid order for",
+    generated: "Prepare the tags and cards for",
+    written: "Ship the order for",
+  };
 
   type Task = { key: string; href: string; title: string; detail: string; when?: string; tone?: "alert" };
   const tasks: Task[] = [
@@ -65,17 +70,10 @@ export default async function AdminOverviewPage() {
       detail: "New brand application",
       when: c.created_at,
     })),
-    ...batchRequests.map((b) => ({
+    ...batches.map((b) => ({
       key: `batch-${b.id}`,
       href: `/admin/batches/${b.id}`,
-      title: `Approve a batch for ${embeddedName(b.companies) ?? "a brand"}`,
-      detail: describeBatch(b),
-      when: b.created_at,
-    })),
-    ...awaitingPayment.map((b) => ({
-      key: `pay-${b.id}`,
-      href: `/admin/batches/${b.id}`,
-      title: `${embeddedName(b.companies) ?? "A brand"} hasn't paid for a batch`,
+      title: `${nextStep[b.status]} ${embeddedName(b.companies) ?? "a brand"}`,
       detail: describeBatch(b),
       when: b.created_at,
     })),
@@ -104,7 +102,7 @@ export default async function AdminOverviewPage() {
         <div className="card-raised">
           {waiting === 0 ? (
             <p className="px-6 py-7 text-body-sm" style={{ color: "var(--app-body)", maxWidth: "60ch" }}>
-              New brand applications, batch requests, unpaid accounts and inquiries from the website will appear here as they arrive.
+              New brand applications, orders, unpaid accounts and inquiries from the website will appear here as they arrive.
             </p>
           ) : (
             <ul>

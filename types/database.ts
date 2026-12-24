@@ -970,10 +970,13 @@ export type Database = {
           cards_quantity: number
           company_id: string
           created_at: string | null
+          close_reason: string | null
+          closed_at: string | null
           created_by: string | null
           id: string
           industry: string
           notes: string | null
+          reviewed_at: string | null
           shipped_at: string | null
           status: string
         }
@@ -984,10 +987,13 @@ export type Database = {
           cards_quantity?: number
           company_id: string
           created_at?: string | null
+          close_reason?: string | null
+          closed_at?: string | null
           created_by?: string | null
           id?: string
           industry: string
           notes?: string | null
+          reviewed_at?: string | null
           shipped_at?: string | null
           status?: string
         }
@@ -998,10 +1004,13 @@ export type Database = {
           cards_quantity?: number
           company_id?: string
           created_at?: string | null
+          close_reason?: string | null
+          closed_at?: string | null
           created_by?: string | null
           id?: string
           industry?: string
           notes?: string | null
+          reviewed_at?: string | null
           shipped_at?: string | null
           status?: string
         }

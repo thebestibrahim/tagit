@@ -31,35 +31,38 @@ export const BATCH_STATUS_STYLES: Record<string, { bg: string; color: string }> 
   pending:          { bg: "var(--color-cream)",     color: "var(--color-slate)" },
   awaiting_payment: { bg: "var(--color-soft-gold)", color: "var(--color-deep-gold)" },
   processing:       { bg: "#EFF6FF",                color: "#1D4ED8" },
-  generated:        { bg: "var(--color-soft-gold)", color: "var(--color-deep-gold)" },
+  generated:        { bg: "#EFF6FF",                color: "#1D4ED8" },
   written:          { bg: "#EFF6FF",                color: "#1D4ED8" },
   shipped:          { bg: "#ECFDF5",                color: "#065F46" },
+  declined:         { bg: "#FEF2F2",                color: "#991B1B" },
+  cancelled:        { bg: "var(--color-cream)",     color: "var(--color-mist)" },
 };
 
-export const BATCH_STATUS_LABELS: Record<string, string> = {
-  pending:          "Request received, with Tagit",
-  awaiting_payment: "Awaiting payment",
+// What the brand reads. Generating and programming are our steps, so to the
+// brand they are all simply "In production".
+const BRAND_LABELS: Record<string, string> = {
+  pending:          "Under review",
+  awaiting_payment: "Ready to pay",
   processing:       "In production",
-  generated:        "Generated",
-  written:          "Programmed",
+  generated:        "In production",
+  written:          "In production",
   shipped:          "Shipped",
-};
-
-// Short, presentable badge label. Falls back to a humanised version of any
-// status not in the map (e.g. "awaiting_payment" → "Awaiting payment").
-const BATCH_STATUS_BADGE: Record<string, string> = {
-  pending:          "Pending",
-  awaiting_payment: "Awaiting payment",
-  processing:       "In production",
-  generated:        "Generated",
-  written:          "Programmed",
-  shipped:          "Shipped",
+  declined:         "Declined",
   cancelled:        "Cancelled",
 };
 
 export function prettyBatchStatus(status: string): string {
-  return (
-    BATCH_STATUS_BADGE[status] ??
-    status.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase())
-  );
+  return BRAND_LABELS[status] ?? status.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+}
+
+// What the team reads: the next thing each order is waiting for.
+export function adminBatchStatus(status: string): string {
+  const labels: Record<string, string> = {
+    pending: "To review",
+    awaiting_payment: "Awaiting payment",
+    processing: "Paid, to generate",
+    generated: "To program",
+    written: "To ship",
+  };
+  return labels[status] ?? prettyBatchStatus(status);
 }

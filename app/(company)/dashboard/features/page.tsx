@@ -61,7 +61,12 @@ export default async function BillingPage() {
   const discountedNext = subDiscount ? Math.round(nextAmount * (1 - subDiscount.percentage / 100)) : nextAmount;
 
   // Most recent unpaid invoice drives the Pay Now banners.
-  const openInvoice = invoices.find((i) => i.status === "sent" || i.status === "overdue");
+  // Tag orders are paid from their own page; this banner is about the plan.
+  const unpaidInvoices = invoices.filter((i) => i.status === "sent" || i.status === "overdue");
+  const openInvoice =
+    unpaidInvoices.find((i) => i.type !== "batch") ??
+    // Accounts suspended under the old rules may owe only for an order.
+    (sub?.status === "suspended" ? unpaidInvoices[0] : undefined);
 
   const activeCount = FEATURE_DISPLAY.filter((f) => flags[f.key]).length;
 
