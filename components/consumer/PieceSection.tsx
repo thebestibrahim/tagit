@@ -1,5 +1,6 @@
 import ProductGallery from "@/components/consumer/ProductGallery";
 import { INDUSTRY_FIELDS, resolveField, inferIndustry } from "@/lib/industry-fields";
+import type { ViewPhotos } from "@/lib/item-view/sides";
 import { scanStyles as s, Disclosure, Facts } from "@/components/consumer/scan-chrome";
 
 /**
@@ -28,12 +29,15 @@ export default function PieceSection({
   industry,
   accent,
   template,
+  view3d,
   media,
 }: {
   product: PieceProduct;
   industry: string;
   accent: string;
   template: string;
+  /** The photos behind the 3D view, when the brand has turned it on. */
+  view3d?: ViewPhotos | null;
   /** Stands in for the photo gallery (the Customize preview's sample image). */
   media?: React.ReactNode;
 }) {
@@ -55,7 +59,9 @@ export default function PieceSection({
   const highlights = filled.filter((f) => highlight.includes(f.key)).slice(0, 6).map((f) => ({ key: f.key, label: f.label, value: value(f.key) }));
   const details = filled.filter((f) => !highlight.includes(f.key) && f.type !== "textarea").map((f) => ({ key: f.key, label: f.label, value: value(f.key) }));
   const stories = filled.filter((f) => f.type === "textarea" && stored[f.key]);
-  const hasPhotos = !!media || (product.photos?.length ?? 0) > 0;
+  // A piece with only a 3D view still opens on a photo of it.
+  const photos = product.photos?.length ? product.photos : view3d ? [view3d.front] : [];
+  const hasPhotos = !!media || photos.length > 0;
   const category = effectiveIndustry ? effectiveIndustry.charAt(0).toUpperCase() + effectiveIndustry.slice(1) : null;
   const price = product.retail_price ? `${product.currency} ${product.retail_price.toLocaleString()}` : null;
 
@@ -85,7 +91,7 @@ export default function PieceSection({
       <section className={s.section} aria-label="The piece">
         {hasPhotos && (
           <div style={{ marginBottom: 24 }}>
-            {media ?? <ProductGallery photos={product.photos} alt={product.name} accent={accent} frame={{ aspectRatio: "1/1", objectFit: "contain", padding: 20 }} />}
+            {media ?? <ProductGallery photos={photos} view3d={view3d} alt={product.name} accent={accent} frame={{ aspectRatio: "1/1", objectFit: "contain", padding: 20 }} />}
           </div>
         )}
         <h2 className={s.pieceName}>{product.name}</h2>
@@ -114,7 +120,7 @@ export default function PieceSection({
           {first && <p className={s.lede}>{value(first.key)}</p>}
           {hasPhotos && (
             <div style={{ marginTop: 24 }}>
-              {media ?? <ProductGallery photos={product.photos} alt={product.name} accent={accent} frame={{ height: 300, objectFit: "cover" }} />}
+              {media ?? <ProductGallery photos={photos} view3d={view3d} alt={product.name} accent={accent} frame={{ height: 300, objectFit: "cover" }} />}
             </div>
           )}
           <Facts items={highlights} />
@@ -130,7 +136,7 @@ export default function PieceSection({
       <section className={s.section} aria-label="The piece">
         {hasPhotos && (
           <div style={{ marginBottom: 24 }}>
-            {media ?? <ProductGallery photos={product.photos} alt={product.name} accent={accent} frame={{ height: 360, objectFit: "contain", padding: "16px" }} />}
+            {media ?? <ProductGallery photos={photos} view3d={view3d} alt={product.name} accent={accent} frame={{ height: 360, objectFit: "contain", padding: "16px" }} />}
           </div>
         )}
         {category && <p className={s.kicker}>{category}</p>}

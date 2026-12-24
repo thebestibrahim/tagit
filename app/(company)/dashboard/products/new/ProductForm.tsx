@@ -6,8 +6,10 @@ import { toast } from "sonner";
 import { Loader2, ImagePlus, X, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import View3DEditor, { useView3D } from "@/components/company/View3DEditor";
 import { INDUSTRY_FIELDS, groupFields } from "@/lib/industry-fields";
 import type { FieldDef } from "@/lib/industry-fields";
+import type { View3D } from "@/lib/item-view/sides";
 
 const CURRENCIES = [
   "NGN", "USD", "EUR", "GBP", "AED", "CHF", "JPY", "CAD", "AUD", "CNY",
@@ -22,6 +24,7 @@ export type ProductDefaults = {
   currency: string;
   fields: Record<string, string>;
   photos: string[];
+  view3d: View3D | null;
 };
 
 const MAX_PHOTOS = 5;
@@ -56,6 +59,8 @@ export default function ProductForm({
   const [existingPhotos, setExistingPhotos] = useState<string[]>(defaults?.photos ?? []);
   const [images, setImages] = useState<ImageEntry[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const view = useView3D(defaults?.view3d);
 
   const photoCount = existingPhotos.length + images.length;
 
@@ -118,7 +123,9 @@ export default function ProductForm({
     setLoading(true);
 
     let photoUrls: string[] = [];
+    let view3d: View3D | undefined;
     try {
+      view3d = await view.save();
       photoUrls = await uploadImages();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Image upload failed.");
@@ -137,6 +144,7 @@ export default function ProductForm({
         retail_price: price ? parseFloat(price) : null,
         currency,
         photos: [...existingPhotos, ...photoUrls],
+        ...(view3d ? { view_3d: view3d } : {}),
       }),
     });
 
@@ -438,6 +446,9 @@ export default function ProductForm({
           onChange={(e) => handleFiles(e.target.files)}
         />
       </div>
+
+      {/* 3D view */}
+      <View3DEditor view={view} name={name} disabled={loading} />
 
       {/* Industry-specific fields */}
       {Object.entries(grouped).map(([groupName, groupFields]) => (

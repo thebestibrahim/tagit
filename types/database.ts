@@ -886,6 +886,7 @@ export type Database = {
           photos: string[] | null
           retail_price: number | null
           updated_at: string | null
+          view_3d: Json | null
         }
         Insert: {
           ai_persona_config?: Json | null
@@ -898,6 +899,7 @@ export type Database = {
           photos?: string[] | null
           retail_price?: number | null
           updated_at?: string | null
+          view_3d?: Json | null
         }
         Update: {
           ai_persona_config?: Json | null
@@ -910,6 +912,7 @@ export type Database = {
           photos?: string[] | null
           retail_price?: number | null
           updated_at?: string | null
+          view_3d?: Json | null
         }
         Relationships: [
           {

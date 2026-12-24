@@ -21,6 +21,7 @@ import {
   OwnershipRecord as RecordList,
   ScanFooter,
 } from "@/components/consumer/scan-chrome";
+import { publicViewPhotos } from "@/lib/item-view/sides";
 import PieceSection from "@/components/consumer/PieceSection";
 
 const admin = createAdminClient();
@@ -140,6 +141,7 @@ export default async function ScanPage({
     { data: activeTransferData },
     { data: pendingClaimData },
     scanPageFlags,
+    { data: viewData },
   ] = await Promise.all([
     tag.product_id
       ? admin
@@ -183,6 +185,10 @@ export default async function ScanPage({
       .limit(1),
     // brandId comes from tag.company_id — consumer is not authenticated
     getFlagsForConsumerPage(tag.company_id),
+    // Read on its own so a database without the column still shows the page.
+    tag.product_id
+      ? admin.from("products").select("view_3d").eq("id", tag.product_id).maybeSingle()
+      : Promise.resolve({ data: null }),
   ]);
 
   const product = productData as Product | null;
@@ -262,6 +268,7 @@ export default async function ScanPage({
           <>
             <PieceSection
               product={product}
+              view3d={publicViewPhotos((viewData as { view_3d?: unknown } | null)?.view_3d, tag.company_id)}
               industry={tag.industry}
               accent={theme.accentInk}
               template={company?.brand_template || "classic"}
