@@ -60,7 +60,8 @@ export default function PieceSection({
   const details = filled.filter((f) => !highlight.includes(f.key) && f.type !== "textarea").map((f) => ({ key: f.key, label: f.label, value: value(f.key) }));
   const stories = filled.filter((f) => f.type === "textarea" && stored[f.key]);
   // A piece with only a 3D view still opens on a photo of it.
-  const photos = product.photos?.length ? product.photos : view3d ? [view3d.front] : [];
+  const cutOutOnly = !product.photos?.length && !!view3d;
+  const photos = cutOutOnly ? [view3d.left] : (product.photos ?? []);
   const hasPhotos = !!media || photos.length > 0;
   const category = effectiveIndustry ? effectiveIndustry.charAt(0).toUpperCase() + effectiveIndustry.slice(1) : null;
   const price = product.retail_price ? `${product.currency} ${product.retail_price.toLocaleString()}` : null;
@@ -120,7 +121,7 @@ export default function PieceSection({
           {first && <p className={s.lede}>{value(first.key)}</p>}
           {hasPhotos && (
             <div style={{ marginTop: 24 }}>
-              {media ?? <ProductGallery photos={photos} view3d={view3d} alt={product.name} accent={accent} frame={{ height: 300, objectFit: "cover" }} />}
+              {media ?? <ProductGallery photos={photos} view3d={view3d} alt={product.name} accent={accent} frame={cutOutOnly ? { height: 300, objectFit: "contain", padding: 24 } : { height: 300, objectFit: "cover" }} />}
             </div>
           )}
           <Facts items={highlights} />
