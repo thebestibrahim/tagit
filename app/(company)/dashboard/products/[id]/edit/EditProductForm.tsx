@@ -7,8 +7,10 @@ import { toast } from "sonner";
 import { Loader2, ImagePlus, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import View3DEditor, { useView3D } from "@/components/company/View3DEditor";
 import { INDUSTRY_FIELDS, groupFields } from "@/lib/industry-fields";
 import type { FieldDef } from "@/lib/industry-fields";
+import type { View3D } from "@/lib/item-view/sides";
 
 const CURRENCIES = [
   "NGN", "USD", "EUR", "GBP", "AED", "CHF", "JPY", "CAD", "AUD", "CNY",
@@ -28,6 +30,7 @@ export default function EditProductForm({
     currency: string;
     industry_fields: Record<string, string>;
     photos: string[];
+    view3d: View3D | null;
   };
   industry: string;
 }) {
@@ -46,6 +49,8 @@ export default function EditProductForm({
   );
   const [newPhotos, setNewPhotos] = useState<NewPhoto[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const view = useView3D(product.view3d);
 
   const industryFields = INDUSTRY_FIELDS[industry] ?? [];
   const grouped = groupFields(industryFields);
@@ -98,7 +103,9 @@ export default function EditProductForm({
     setLoading(true);
 
     let newUrls: string[] = [];
+    let view3d: View3D | undefined;
     try {
+      view3d = await view.save();
       newUrls = await uploadNewPhotos();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Image upload failed.");
@@ -118,6 +125,7 @@ export default function EditProductForm({
         currency,
         industry_fields: fields,
         photos,
+        ...(view3d ? { view_3d: view3d } : {}),
       }),
     });
 
@@ -237,6 +245,9 @@ export default function EditProductForm({
         </div>
         <input ref={fileInputRef} type="file" accept="image/*" multiple style={{ display: "none" }} onChange={(e) => handleFiles(e.target.files)} />
       </div>
+
+      {/* 3D view */}
+      <View3DEditor view={view} name={name} disabled={loading} />
 
       {/* Industry fields */}
       {Object.entries(grouped).map(([groupName, groupFields]) => (

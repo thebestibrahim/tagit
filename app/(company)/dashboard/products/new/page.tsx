@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { ChevronLeft, Tag, Plus } from "lucide-react";
 import ProductForm, { type ProductDefaults } from "./ProductForm";
+import { readView3D } from "@/lib/item-view/sides";
 import type { CompanyStatus } from "@/types/database";
 
 export default async function NewProductPage({
@@ -29,12 +30,16 @@ export default async function NewProductPage({
   // tags — those stay with the original and must be picked fresh).
   let defaults: ProductDefaults | undefined;
   if (from) {
-    const { data: src } = await supabase
-      .from("products")
-      .select("name, retail_price, currency, industry_fields, photos")
-      .eq("id", from)
-      .eq("company_id", user.id)
-      .single();
+    // view_3d is read on its own so a database without the column still works.
+    const [{ data: src }, { data: srcView }] = await Promise.all([
+      supabase
+        .from("products")
+        .select("name, retail_price, currency, industry_fields, photos")
+        .eq("id", from)
+        .eq("company_id", user.id)
+        .single(),
+      supabase.from("products").select("view_3d").eq("id", from).eq("company_id", user.id).maybeSingle(),
+    ]);
     if (src) {
       const s = src as {
         name: string;
@@ -49,6 +54,7 @@ export default async function NewProductPage({
         currency: s.currency ?? "NGN",
         fields: s.industry_fields ?? {},
         photos: s.photos ?? [],
+        view3d: readView3D((srcView as { view_3d?: unknown } | null)?.view_3d, user.id),
       };
     }
   }

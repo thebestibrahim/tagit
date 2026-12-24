@@ -4,6 +4,7 @@ import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import EditProductForm from "./EditProductForm";
+import { readView3D } from "@/lib/item-view/sides";
 import type { CompanyStatus } from "@/types/database";
 
 export default async function EditProductPage({
@@ -26,7 +27,7 @@ export default async function EditProductPage({
   const company = companyData as { id: string; industry: string; status: CompanyStatus } | null;
   if (!company || company.status !== "approved") redirect("/auth/unauthorized");
 
-  const [{ data: productData }, { data: linkedTagsData }] = await Promise.all([
+  const [{ data: productData }, { data: linkedTagsData }, { data: viewData }] = await Promise.all([
     supabase
       .from("products")
       .select("id, name, retail_price, currency, industry_fields, photos")
@@ -38,6 +39,8 @@ export default async function EditProductPage({
       .from("tags")
       .select("id, short_id")
       .eq("product_id", id),
+    // Read on its own so a database without the column still works.
+    supabase.from("products").select("view_3d").eq("id", id).eq("company_id", user.id).maybeSingle(),
   ]);
 
   if (!productData) notFound();
@@ -76,7 +79,7 @@ export default async function EditProductPage({
       </div>
 
       <EditProductForm
-        product={product}
+        product={{ ...product, view3d: readView3D((viewData as { view_3d?: unknown } | null)?.view_3d, user.id) }}
         industry={company.industry}
       />
     </div>
