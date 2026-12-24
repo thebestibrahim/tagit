@@ -3,24 +3,31 @@
 import { useState } from "react";
 import { Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 import s from "@/components/consumer/consumer.module.css";
+import VisibilityChoice from "@/components/consumer/VisibilityChoice";
 
 export default function AcceptTransferButton({
   acceptanceToken,
+  recipientName,
 }: {
   acceptanceToken: string;
+  /** As the seller typed it; the recipient confirms or corrects it. */
+  recipientName: string;
 }) {
+  const [name, setName] = useState(recipientName);
+  const [namePublic, setNamePublic] = useState(false);
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState("");
 
-  async function handleAccept() {
+  async function handleAccept(e: React.FormEvent) {
+    e.preventDefault();
     setLoading(true);
     setError("");
 
     const res = await fetch("/api/transfer/accept", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ acceptance_token: acceptanceToken }),
+      body: JSON.stringify({ acceptance_token: acceptanceToken, legal_name: name, name_public: namePublic }),
     });
 
     const data = await res.json();
@@ -39,24 +46,31 @@ export default function AcceptTransferButton({
       <div className={`${s.notice} ${s.noticeOk}`} role="status">
         <CheckCircle2 size={18} aria-hidden />
         <p>
-          <strong>It&apos;s yours.</strong> You&apos;re now the owner on the record. Your certificate is on its way by email.
+          <strong>It&apos;s yours.</strong>{" "}
+          {namePublic ? "Your name shows when the piece is scanned." : "The scan page says it's privately owned."} Your certificate is on its way by email.
         </p>
       </div>
     );
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+    <form onSubmit={handleAccept} className={s.form} style={{ marginTop: 0 }}>
       {error && (
         <div className={`${s.notice} ${s.noticeAlert}`} role="alert">
           <AlertCircle size={17} aria-hidden />
           <p>{error}</p>
         </div>
       )}
-      <button type="button" onClick={handleAccept} disabled={loading} className={s.button}>
+      <div>
+        <label htmlFor="legal-name" className={s.label}>Your full legal name</label>
+        <input id="legal-name" className={s.input} type="text" value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} autoComplete="name" aria-describedby="legal-name-hint" />
+        <p id="legal-name-hint" className={s.hint}>This goes on your certificate, so check the spelling.</p>
+      </div>
+      <VisibilityChoice name={name} value={namePublic} onChange={setNamePublic} />
+      <button type="submit" disabled={loading} className={s.button} style={{ marginTop: 4 }}>
         {loading && <Loader2 size={16} className={s.spin} aria-hidden />}
         {loading ? "Adding you to the record" : "Accept the piece"}
       </button>
-    </div>
+    </form>
   );
 }

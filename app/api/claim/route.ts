@@ -6,19 +6,22 @@ import { sendClaimNotificationEmail, APP_URL } from "@/lib/email";
 import { claimExpiresAt, releaseExpiredClaims } from "@/lib/claims";
 import { getSiblingTagIds } from "@/lib/tags";
 import { normalizeEmail } from "@/lib/utils";
+import { cleanName, isNamePublic } from "@/lib/owner-visibility";
 import { headers } from "next/headers";
 
 const admin = createAdminClient();
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
-  const { tag_id, claimant_name, claimant_email: rawClaimantEmail, claim_location, otp_code } = body as {
+  const { tag_id, claimant_name: rawClaimantName, claimant_email: rawClaimantEmail, claim_location, otp_code, name_public } = body as {
     tag_id?: string;
     claimant_name?: string;
     claimant_email?: string;
     claim_location?: string;
     otp_code?: string;
+    name_public?: boolean;
   };
+  const claimant_name = cleanName(rawClaimantName);
 
   if (!tag_id || !claimant_name || !rawClaimantEmail || !otp_code) {
     return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
@@ -148,6 +151,8 @@ export async function POST(request: Request) {
       tag_id,
       claimant_name,
       claimant_email,
+      // Private unless they asked to be shown.
+      name_public: isNamePublic(name_public),
       claim_ip: ip,
       claim_location: (claim_location?.trim() || geoCountry) ?? null,
       status: "pending",

@@ -9,6 +9,8 @@ export type OwnerRow = {
   tagShortId: string | null;
   acquisitionType: string;
   isCurrent: boolean;
+  /** False when the owner has hidden their name on the scan page. */
+  namePublic: boolean;
   acquiredAt: string | null;
   companyName?: string | null;
 };
@@ -76,6 +78,11 @@ export default function OwnerLedgerTable({
               <p style={{ color: "var(--color-slate)", fontSize: "var(--text-caption)" }}>
                 {row.ownerEmail}
               </p>
+              {!row.namePublic && (
+                <p style={{ color: "var(--color-slate)", fontSize: "var(--text-caption)" }}>
+                  Name hidden on the scan page
+                </p>
+              )}
             </td>
             {showCompany && (
               <td className="px-5 py-4">

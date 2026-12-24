@@ -48,7 +48,7 @@ export default function PrivacyPage() {
             },
             {
               title: "Ownership records",
-              body: "Ownership transfer records are permanent and cannot be deleted — this is by design, as the immutability of the record is core to the product's value. Before initiating a transfer or claim, please review the information carefully.",
+              body: "Ownership transfer records are permanent and cannot be deleted — this is by design, as the immutability of the record is core to the product's value. Before initiating a transfer or claim, please review the information carefully.\n\nWhen you claim or receive an item, you choose whether your name appears on its public scan page. If you keep it private, people who scan the item see that it is owned, but not your name or the sale price. Your full name still appears on your certificate and is visible to the brand, to Tagit, and to the other party in a transfer. You can change your choice at any time from the item's scan page by confirming your email.",
             },
             {
               title: "Your rights",

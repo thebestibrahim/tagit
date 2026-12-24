@@ -2,6 +2,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { compare } from "bcryptjs";
 import { NextResponse } from "next/server";
 import { normalizeEmail } from "@/lib/utils";
+import { BAD_CODE } from "@/lib/otp";
 
 const admin = createAdminClient();
 
@@ -40,11 +41,11 @@ export async function POST(request: Request) {
   } | undefined;
 
   if (!otp) {
-    return NextResponse.json({ error: "No valid code found. Request a new one." }, { status: 400 });
+    return NextResponse.json({ error: BAD_CODE }, { status: 400 });
   }
 
   if (otp.attempts >= 5) {
-    return NextResponse.json({ error: "Too many attempts. Request a new code." }, { status: 400 });
+    return NextResponse.json({ error: BAD_CODE }, { status: 400 });
   }
 
   const valid = await compare(code, otp.code_hash);
@@ -53,7 +54,7 @@ export async function POST(request: Request) {
       .from("otp_codes")
       .update({ attempts: otp.attempts + 1 })
       .eq("id", otp.id);
-    return NextResponse.json({ error: "Incorrect code." }, { status: 400 });
+    return NextResponse.json({ error: BAD_CODE }, { status: 400 });
   }
 
   // Consume the code. Its id is the bearer proof for /finalize (random UUID,

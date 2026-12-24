@@ -1,15 +1,23 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { NextResponse } from "next/server";
 import { log } from "@/lib/logger";
+import { normalizeEmail } from "@/lib/utils";
+import { getIp, rateLimitAsync } from "@/lib/rate-limit";
 
 const admin = createAdminClient();
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
-  const { transfer_id, owner_email } = body as { transfer_id?: string; owner_email?: string };
+  const { transfer_id, owner_email: rawOwnerEmail } = body as { transfer_id?: string; owner_email?: string };
 
-  if (!transfer_id || !owner_email) {
+  if (!transfer_id || !rawOwnerEmail) {
     return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+  }
+  const owner_email = normalizeEmail(rawOwnerEmail);
+
+  // Slows anyone guessing at the owner's email.
+  if (!(await rateLimitAsync(`transfer-cancel:${transfer_id}:${getIp(request)}`, 10, 15 * 60 * 1000))) {
+    return NextResponse.json({ error: "Too many tries. Wait a few minutes and try again." }, { status: 429 });
   }
 
   const { data: transferData } = await admin

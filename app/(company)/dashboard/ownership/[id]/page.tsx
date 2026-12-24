@@ -13,6 +13,7 @@ type ClaimDetail = {
   tag_id: string;
   claimant_name: string;
   claimant_email: string;
+  name_public: boolean;
   claim_ip: string | null;
   claim_location: string | null;
   status: string;
@@ -43,7 +44,7 @@ export default async function ClaimDetailPage({
 
   const { data: claimData } = await supabase
     .from("ownership_claims")
-    .select("id, tag_id, claimant_name, claimant_email, claim_ip, claim_location, status, reviewed_at, rejection_reason, created_at, expires_at")
+    .select("id, tag_id, claimant_name, claimant_email, name_public, claim_ip, claim_location, status, reviewed_at, rejection_reason, created_at, expires_at")
     .eq("id", id)
     .single();
 
@@ -172,6 +173,11 @@ export default async function ClaimDetailPage({
           <p style={{ color: "var(--color-graphite)", fontSize: "var(--text-body-sm)" }}>
             {claim.claimant_email}
           </p>
+          {!claim.name_public && (
+            <p className="mt-1" style={{ color: "var(--color-slate)", fontSize: "var(--text-caption)" }}>
+              Asked to keep their name off the scan page.
+            </p>
+          )}
           {(claim.claim_ip || claim.claim_location) && (
             <div className="mt-3 pt-3" style={{ borderTop: "1px solid var(--color-cream)" }}>
               {claim.claim_ip && (

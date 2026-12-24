@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 import s from "@/components/consumer/consumer.module.css";
+import VisibilityChoice from "@/components/consumer/VisibilityChoice";
 
 type Step = "form" | "otp" | "success";
 
@@ -18,6 +19,7 @@ export default function ClaimForm({
 }) {
   const [step, setStep] = useState<Step>("form");
   const [name, setName] = useState("");
+  const [namePublic, setNamePublic] = useState(false);
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [loading, setLoading] = useState(false);
@@ -54,7 +56,7 @@ export default function ClaimForm({
     const claimRes = await fetch("/api/claim", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tag_id: tagId, claimant_name: name, claimant_email: email, otp_code: otp.trim() }),
+      body: JSON.stringify({ tag_id: tagId, claimant_name: name, claimant_email: email, otp_code: otp.trim(), name_public: namePublic }),
     });
 
     const claimData = await claimRes.json();
@@ -73,7 +75,7 @@ export default function ClaimForm({
       <div className={`${s.notice} ${s.noticeOk}`} role="status" style={{ marginTop: 20 }}>
         <CheckCircle2 size={18} aria-hidden />
         <p>
-          <strong>Your claim is in.</strong> {productName} will carry your name once it&apos;s confirmed, within 24 hours. We&apos;ll email {email} when it is.
+          <strong>Your claim is in.</strong> The brand has 24 hours to confirm it, and we&apos;ll email {email} when they do. After that, scanning {productName} will show {namePublic ? "your name" : "that it's privately owned"}.
         </p>
       </div>
     );
@@ -85,13 +87,15 @@ export default function ClaimForm({
         <form onSubmit={handleSendOtp} className={s.form}>
           {error && <ErrorNote>{error}</ErrorNote>}
           <div>
-            <label htmlFor="claim-name" className={s.label}>Your name</label>
-            <input id="claim-name" className={s.input} type="text" value={name} onChange={(e) => setName(e.target.value)} required autoComplete="name" placeholder="As you'd like it on the record" />
+            <label htmlFor="claim-name" className={s.label}>Your full legal name</label>
+            <input id="claim-name" className={s.input} type="text" value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} autoComplete="name" aria-describedby="claim-name-hint" />
+            <p id="claim-name-hint" className={s.hint}>This goes on your certificate, so use your real name.</p>
           </div>
           <div>
             <label htmlFor="claim-email" className={s.label}>Email</label>
             <input id="claim-email" className={s.input} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" inputMode="email" placeholder="you@example.com" />
           </div>
+          <VisibilityChoice name={name} value={namePublic} onChange={setNamePublic} />
           <button type="submit" disabled={loading} className={s.button} style={{ marginTop: 4 }}>
             {loading && <Loader2 size={16} className={s.spin} aria-hidden />}
             {loading ? "Sending the code" : "Send me a code"}

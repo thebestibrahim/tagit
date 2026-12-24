@@ -29,6 +29,7 @@ type OwnerRecord = {
   owner_email: string;
   acquisition_type: string;
   is_current: boolean | null;
+  name_public: boolean;
   acquired_at: string | null;
   tags: { short_id: string; products: { name: string } | { name: string }[] | null } | null;
 };
@@ -88,7 +89,7 @@ export default async function OwnershipPage({
   } else {
     let query = supabase
       .from("ownership_records")
-      .select("id, owner_name, owner_email, acquisition_type, is_current, acquired_at, tags!inner(short_id, company_id, products(name))", { count: "exact" })
+      .select("id, owner_name, owner_email, acquisition_type, is_current, name_public, acquired_at, tags!inner(short_id, company_id, products(name))", { count: "exact" })
       .eq("tags.company_id", user.id)
       .order("acquired_at", { ascending: false })
       .range(from, to);
@@ -103,6 +104,7 @@ export default async function OwnershipPage({
       id: r.id,
       ownerName: r.owner_name,
       ownerEmail: r.owner_email,
+      namePublic: r.name_public,
       productName: embeddedName(r.tags?.products),
       tagShortId: r.tags?.short_id ?? null,
       acquisitionType: r.acquisition_type,

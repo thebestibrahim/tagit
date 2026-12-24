@@ -7,13 +7,9 @@ import { ErrorNote } from "./ClaimForm";
 
 export default function CancelTransferForm({
   transferId,
-  toName,
-  toEmail,
   onCancelled,
 }: {
   transferId: string;
-  toName: string;
-  toEmail: string;
   onCancelled?: () => void;
 }) {
   const [showForm, setShowForm] = useState(false);
@@ -71,7 +67,7 @@ export default function CancelTransferForm({
         <div className={`${s.notice} ${s.noticeWait}`}>
           <Clock size={17} aria-hidden />
           <p>
-            <strong>On its way to {toName}.</strong> The transfer completes when they accept the link we sent to {toEmail}.
+            <strong>This piece is changing hands.</strong> The transfer completes when the new owner accepts the link we emailed them.
           </p>
         </div>
 
