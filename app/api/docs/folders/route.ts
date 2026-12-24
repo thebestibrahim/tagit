@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { docsDb, fail, listFolders, withDocsUser } from "@/lib/docs/server";
+import { FOLDER_COLORS } from "@/lib/docs/shared";
 
 const Name = z.string().trim().min(1).max(80);
+const Look = { icon: z.string().max(16).nullish(), color: z.enum(FOLDER_COLORS).nullish() };
 
 export const POST = withDocsUser(async ({ request, user }) => {
   const parsed = z
-    .object({ name: Name, scope: z.enum(["private", "team"]) })
+    .object({ name: Name, scope: z.enum(["private", "team"]), ...Look })
     .safeParse(await request.json().catch(() => null));
   if (!parsed.success) return fail("Give the folder a name.", 400);
   const { data, error } = await docsDb()
@@ -18,11 +20,12 @@ export const POST = withDocsUser(async ({ request, user }) => {
 });
 
 export const PATCH = withDocsUser(async ({ request, user }) => {
-  const parsed = z.object({ id: z.uuid(), name: Name }).safeParse(await request.json().catch(() => null));
+  const parsed = z.object({ id: z.uuid(), name: Name, ...Look }).safeParse(await request.json().catch(() => null));
   if (!parsed.success) return fail("Give the folder a name.", 400);
-  if (!(await listFolders(user.email)).some((f) => f.id === parsed.data.id)) return fail("Folder not found.", 404);
-  const { error } = await docsDb().from("docs_folders").update({ name: parsed.data.name }).eq("id", parsed.data.id);
-  return error ? fail("Could not rename the folder.", 500) : NextResponse.json({ ok: true });
+  const { id, ...changes } = parsed.data;
+  if (!(await listFolders(user.email)).some((f) => f.id === id)) return fail("Folder not found.", 404);
+  const { error } = await docsDb().from("docs_folders").update(changes).eq("id", id);
+  return error ? fail("Could not save the folder.", 500) : NextResponse.json({ ok: true });
 });
 
 // Removes the folder only. Its documents stay, outside any folder.

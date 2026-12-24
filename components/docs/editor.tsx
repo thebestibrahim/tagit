@@ -2,16 +2,17 @@
 
 import "@blocknote/mantine/style.css";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { PartialBlock } from "@blocknote/core";
+import { filterSuggestionItems } from "@blocknote/core/extensions";
 import { BlockNoteView } from "@blocknote/mantine";
 import {
   FormattingToolbar,
   FormattingToolbarController,
   getFormattingToolbarItems,
+  SuggestionMenuController,
   useComponentsContext,
   useCreateBlockNote,
 } from "@blocknote/react";
-import { ChevronDown, Copy, Download, Folder, History, Link2, Lock, MessageSquare, MessageSquarePlus, MoreHorizontal, Printer, Share2, SmilePlus, Trash2, Users } from "lucide-react";
+import { ChevronDown, Copy, Download, Folder, History, Link2, ListCollapse, ListTree, Lock, MessageSquare, MessageSquarePlus, MoreHorizontal, Printer, Share2, SmilePlus, Trash2, Users } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -26,9 +27,13 @@ import { contentText, nameFromEmail, type DocFull } from "@/lib/docs/shared";
 import { TEMPLATES } from "@/lib/docs/templates";
 import { api, ApiError, download, uploadFile } from "./api";
 import { CommentsPanel, selectedAnchor, SelectToComment, useComments, type Anchor } from "./comments";
+import { FoldButton, foldAll } from "./fold";
+import { pasteHandler } from "./paste";
+import { prepare, schema, slashItems, type DocsBlock } from "./pdf-block";
 import { Reader, TABLES } from "./reader";
 import { ShareDialog } from "./share-dialog";
 import { fail, PlaceItems, placeOf, useDocs } from "./shell";
+import { useDocsTheme } from "./theme";
 
 const ICONS = "📄 🔎 🗒️ ✨ 🤝 📐 📈 💡 🎯 🧭 🏷️ 💎 👜 ⌚ 👗 🧵 🔐 🛡️ 📦 🚚 💳 📣 🎨 🌍 🗓️ ✅ ⚠️ ❤️".split(" ");
 const POLL_MS = 45_000;
@@ -57,9 +62,12 @@ export function Editor({ doc: initial }: { doc: DocFull }) {
   const id = initial.id;
   const canEdit = doc.role !== "view" && !doc.trashed_at;
 
+  const theme = useDocsTheme();
   const editor = useCreateBlockNote({
-    initialContent: initial.content.length ? (initial.content as PartialBlock[]) : undefined,
+    schema,
+    initialContent: prepare(initial.content),
     tables: TABLES,
+    pasteHandler,
     uploadFile: (file: File) =>
       uploadFile(id, file).catch((err) => {
         fail(err);
@@ -164,7 +172,7 @@ export function Editor({ doc: initial }: { doc: DocFull }) {
   const show = useCallback(
     (next: { title: string; icon: string | null; content: unknown[] }) => {
       applying.current = true;
-      editor.replaceBlocks(editor.document, next.content.length ? (next.content as PartialBlock[]) : [{ type: "paragraph" }]);
+      editor.replaceBlocks(editor.document, prepare(next.content) ?? ([{ type: "paragraph" }] as DocsBlock[]));
       meta.current = { title: next.title, icon: next.icon };
       setTitleState(next.title);
       setIconState(next.icon);
@@ -293,6 +301,16 @@ export function Editor({ doc: initial }: { doc: DocFull }) {
                 <History /> Version history
               </DropdownMenuItem>
             )}
+            {canEdit && (
+              <>
+                <DropdownMenuItem onClick={() => foldAll(editor, true)}>
+                  <ListCollapse /> Make sections collapsible
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => foldAll(editor, false)}>
+                  <ListTree /> Make sections plain again
+                </DropdownMenuItem>
+              </>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onClick={async () => download(`${title || "Untitled"}.md`, `# ${title}\n\n${await editor.blocksToMarkdownLossy(editor.document)}`)}
@@ -376,11 +394,13 @@ export function Editor({ doc: initial }: { doc: DocFull }) {
         ) : (
           <h1 className="td-title">{title || "Untitled"}</h1>
         )}
-        <BlockNoteView editor={editor} editable={canEdit} onChange={changed} theme="light" formattingToolbar={false}>
+        <BlockNoteView editor={editor} editable={canEdit} onChange={changed} theme={theme} formattingToolbar={false} slashMenu={false}>
+          <SuggestionMenuController triggerCharacter="/" getItems={async (q) => filterSuggestionItems(slashItems(editor), q)} />
           <FormattingToolbarController
             formattingToolbar={() => (
               <FormattingToolbar>
                 {getFormattingToolbarItems()}
+                <FoldButton key="fold" />
                 <CommentButton key="comment" onPick={comments.start} />
               </FormattingToolbar>
             )}
