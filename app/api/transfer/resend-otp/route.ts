@@ -1,11 +1,13 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { randomInt } from "crypto";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { sendOtpEmail } from "@/lib/email";
 import { hash } from "bcryptjs";
 import { log } from "@/lib/logger";
 import { getSiblingTagIds } from "@/lib/tags";
 import { normalizeEmail } from "@/lib/utils";
+import { issueOtp } from "@/lib/otp";
+import { rateLimitAsync } from "@/lib/rate-limit";
 
 const admin = createAdminClient();
 
@@ -35,13 +37,31 @@ export async function POST(request: Request) {
   const siblingIds = await getSiblingTagIds(admin, tag);
   const { data: ownerData } = await admin
     .from("ownership_records")
-    .select("owner_email")
+    .select("owner_email, name_public")
     .in("tag_id", siblingIds)
     .eq("is_current", true)
     .single();
 
-  const ownerRecord = ownerData as { owner_email: string } | null;
-  if (!ownerRecord || ownerRecord.owner_email.toLowerCase() !== owner_email.toLowerCase()) {
+  const ownerRecord = ownerData as { owner_email: string; name_public: boolean } | null;
+  if (!ownerRecord) {
+    return NextResponse.json({ error: "No ownership record found" }, { status: 404 });
+  }
+
+  // A private owner's email can't be probed: a wrong guess gets the same answer
+  // as a right one, at the same speed. Only the real address is sent a code.
+  if (ownerRecord.name_public === false) {
+    if (!(await rateLimitAsync(`transfer-code:${tag.id}:${owner_email}`, 5, 15 * 60 * 1000))) {
+      return NextResponse.json({ error: "Too many requests. Try again in 15 minutes." }, { status: 429 });
+    }
+    if (normalizeEmail(ownerRecord.owner_email) === owner_email) {
+      after(() =>
+        issueOtp(admin, owner_email, "transfer").catch((err) => log.error("transfer", "OTP email failed", err))
+      );
+    }
+    return NextResponse.json({ success: true, emailSent: true, emailError: null });
+  }
+
+  if (ownerRecord.owner_email.toLowerCase() !== owner_email.toLowerCase()) {
     return NextResponse.json({ error: "Email does not match current owner" }, { status: 403 });
   }
 

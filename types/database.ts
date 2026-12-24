@@ -705,6 +705,7 @@ export type Database = {
           created_at: string | null
           expires_at: string | null
           id: string
+          name_public: boolean
           rejection_reason: string | null
           reviewed_at: string | null
           reviewed_by: string | null
@@ -719,6 +720,7 @@ export type Database = {
           created_at?: string | null
           expires_at?: string | null
           id?: string
+          name_public?: boolean
           rejection_reason?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
@@ -733,6 +735,7 @@ export type Database = {
           created_at?: string | null
           expires_at?: string | null
           id?: string
+          name_public?: boolean
           rejection_reason?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
@@ -759,6 +762,7 @@ export type Database = {
           ended_at: string | null
           id: string
           is_current: boolean | null
+          name_public: boolean
           owner_email: string
           owner_name: string
           sale_price: number | null
@@ -773,6 +777,7 @@ export type Database = {
           ended_at?: string | null
           id?: string
           is_current?: boolean | null
+          name_public?: boolean
           owner_email: string
           owner_name: string
           sale_price?: number | null
@@ -787,6 +792,7 @@ export type Database = {
           ended_at?: string | null
           id?: string
           is_current?: boolean | null
+          name_public?: boolean
           owner_email?: string
           owner_name?: string
           sale_price?: number | null
@@ -1344,7 +1350,7 @@ export type Database = {
         Returns: { ownership_record_id: string; tag_id: string }[]
       }
       complete_transfer: {
-        Args: { p_transfer_id: string }
+        Args: { p_transfer_id: string; p_to_name?: string | null; p_name_public?: boolean }
         Returns: { new_owner_id: string; old_owner_id: string }[]
       }
       replace_chip: {

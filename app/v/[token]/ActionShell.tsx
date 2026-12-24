@@ -1,67 +1,26 @@
 "use client";
 
 import { useState } from "react";
+import type { PublicCurrentOwner } from "@/lib/owner-visibility";
 import TransferForm from "./TransferForm";
 import CancelTransferForm from "./CancelTransferForm";
 
-type OwnerInfo = {
-  owner_name: string;
-  owner_email: string;
-  currency: string;
-};
-
-type TransferInfo = {
-  id: string;
-  to_name: string;
-  to_email: string;
-};
-
+// Everything passed in here is readable by whoever scans the tag. Never add an
+// owner's email or a private owner's name, or anything about a recipient.
 export default function ActionShell({
   tagId,
-  hasPendingTransfer,
   currentOwner,
-  activeTransfer,
-  accent,
-  primary,
+  activeTransferId,
 }: {
   tagId: string;
-  hasPendingTransfer: boolean;
-  currentOwner: OwnerInfo | null;
-  activeTransfer: TransferInfo | null;
-  accent: string;
-  primary: string;
+  currentOwner: PublicCurrentOwner;
+  activeTransferId: string | null;
 }) {
-  const [mode, setMode] = useState<"owned" | "awaiting_transfer">(
-    hasPendingTransfer ? "awaiting_transfer" : "owned"
-  );
-  const [transfer, setTransfer] = useState<TransferInfo | null>(activeTransfer);
+  const [transferId, setTransferId] = useState(activeTransferId);
 
-  if (mode === "owned" && currentOwner) {
-    return (
-      <TransferForm
-          tagId={tagId}
-          currentOwnerEmail={currentOwner.owner_email}
-          currentOwnerName={currentOwner.owner_name}
-          defaultCurrency={currentOwner.currency || "NGN"}
-          accent={accent}
-          primary={primary}
-        />
-    );
+  if (transferId) {
+    return <CancelTransferForm transferId={transferId} onCancelled={() => setTransferId(null)} />;
   }
 
-  if (mode === "awaiting_transfer" && transfer) {
-    return (
-      <CancelTransferForm
-        transferId={transfer.id}
-        toName={transfer.to_name}
-        toEmail={transfer.to_email}
-        onCancelled={() => {
-          setTransfer(null);
-          setMode("owned");
-        }}
-      />
-    );
-  }
-
-  return null;
+  return <TransferForm tagId={tagId} owner={currentOwner} />;
 }

@@ -17,6 +17,7 @@ type Rec = {
   owner_email: string;
   acquisition_type: string;
   is_current: boolean | null;
+  name_public: boolean;
   acquired_at: string | null;
   tags:
     | {
@@ -43,7 +44,7 @@ export default async function AdminOwnershipPage({
   let query = supabase
     .from("ownership_records")
     .select(
-      "id, owner_name, owner_email, acquisition_type, is_current, acquired_at, tags!inner(short_id, products(name), companies(name))",
+      "id, owner_name, owner_email, acquisition_type, is_current, name_public, acquired_at, tags!inner(short_id, products(name), companies(name))",
       { count: "exact" }
     )
     .order("acquired_at", { ascending: false })
@@ -64,6 +65,7 @@ export default async function AdminOwnershipPage({
       id: r.id,
       ownerName: r.owner_name,
       ownerEmail: r.owner_email,
+      namePublic: r.name_public,
       productName: product?.name ?? null,
       tagShortId: tag?.short_id ?? null,
       acquisitionType: r.acquisition_type,

@@ -131,7 +131,7 @@ function keyVal(label: string, value: string, mono = false) {
   </tr>`;
 }
 
-export async function sendOtpEmail(to: string, code: string, purpose: "claim" | "transfer") {
+export async function sendOtpEmail(to: string, code: string, purpose: "claim" | "transfer" | "visibility") {
   // The code is deliberately NOT in the subject. A code in the subject line is
   // exposed in lock-screen / notification previews (shoulder-surfing) and in
   // any system that logs subjects. Keep it inside the body only.
@@ -140,7 +140,9 @@ export async function sendOtpEmail(to: string, code: string, purpose: "claim" | 
   const action =
     purpose === "claim"
       ? "confirm your email and submit your ownership claim"
-      : "confirm your identity and continue the ownership transfer";
+      : purpose === "visibility"
+        ? "confirm you own this piece and choose whether your name shows when it’s scanned"
+        : "confirm your identity and continue the ownership transfer";
 
   const html = base(
     `

@@ -3,42 +3,26 @@
 import { useState } from "react";
 import { Loader2, CheckCircle2, ArrowRightLeft, MailWarning } from "lucide-react";
 import s from "@/components/consumer/consumer.module.css";
+import { PRIVATELY_OWNED, type PublicCurrentOwner } from "@/lib/owner-visibility";
 import { ErrorNote } from "./ClaimForm";
 
 const CURRENCIES = ["NGN", "USD", "EUR", "GBP", "GHS", "KES", "ZAR", "AED", "CHF"];
-
-// Hint of the expected owner email without exposing it in full, e.g.
-// "fa****z@gmail.com" — enough for the real owner to recognise their address.
-function maskEmail(email: string): string {
-  const [local, domain] = email.split("@");
-  if (!domain) return email;
-  const head = local.slice(0, 2);
-  const tail = local.length > 3 ? local.slice(-1) : "";
-  return `${head}${"*".repeat(Math.max(2, local.length - head.length - tail.length))}${tail}@${domain}`;
-}
 
 type Step = "closed" | "verify" | "otp" | "details" | "success";
 
 export default function TransferForm({
   tagId,
-  currentOwnerEmail,
-  currentOwnerName,
-  defaultCurrency = "NGN",
+  owner,
 }: {
   tagId: string;
-  currentOwnerEmail: string;
-  currentOwnerName: string;
-  defaultCurrency?: string;
-  /** Kept for callers; the theme now comes from the page's custom properties. */
-  accent?: string;
-  primary?: string;
+  owner: PublicCurrentOwner;
 }) {
   const [step, setStep] = useState<Step>("closed");
   const [ownerEmail, setOwnerEmail] = useState("");
   const [recipientName, setRecipientName] = useState("");
   const [recipientEmail, setRecipientEmail] = useState("");
   const [salePrice, setSalePrice] = useState("");
-  const [currency, setCurrency] = useState(defaultCurrency);
+  const [currency, setCurrency] = useState(owner.currency);
   const [otp, setOtp] = useState("");
   const [verification, setVerification] = useState("");
   const [loading, setLoading] = useState(false);
@@ -56,11 +40,6 @@ export default function TransferForm({
   async function handleVerifyOwner(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-
-    if (ownerEmail.toLowerCase().trim() !== currentOwnerEmail.toLowerCase().trim()) {
-      setError(`That isn't the email on the record for ${currentOwnerName}. Only the current owner can pass this piece on.`);
-      return;
-    }
 
     setLoading(true);
 
@@ -195,8 +174,8 @@ export default function TransferForm({
       <section className={s.section} aria-label="Owner">
         <div className={`${s.panel} ${s.panelPad} ${s.owner}`}>
           <div style={{ minWidth: 0 }}>
-            <p className={s.ownerLabel}>Owned by</p>
-            <p className={s.ownerName}>{currentOwnerName}</p>
+            <p className={s.ownerLabel}>{owner.name ? "Owned by" : "Owner"}</p>
+            <p className={s.ownerName}>{owner.name ?? PRIVATELY_OWNED}</p>
           </div>
           <button type="button" className={s.buttonQuiet} onClick={() => setStep("verify")}>
             <ArrowRightLeft size={15} aria-hidden />
@@ -246,7 +225,9 @@ export default function TransferForm({
     step === "verify"
       ? "First we confirm you're the owner on the record."
       : step === "otp"
-        ? `We sent a 6-digit code to ${ownerEmail}.`
+        ? owner.name
+          ? `We sent a 6-digit code to ${ownerEmail}.`
+          : `If ${ownerEmail} is the owner's email, a 6-digit code is on its way.`
         : "You're confirmed. Who is the piece going to?";
 
   return (
@@ -259,8 +240,14 @@ export default function TransferForm({
           <form onSubmit={handleVerifyOwner} className={s.form}>
             {error && <ErrorNote>{error}</ErrorNote>}
             <p className={s.formLead} style={{ margin: 0, fontSize: 14 }}>
-              The record lists <strong style={{ color: "var(--ink)" }}>{currentOwnerName}</strong> at{" "}
-              <span style={{ fontFamily: "var(--mono)", fontSize: 13 }}>{maskEmail(currentOwnerEmail)}</span>.
+              {owner.name && owner.emailHint ? (
+                <>
+                  The record lists <strong style={{ color: "var(--ink)" }}>{owner.name}</strong> at{" "}
+                  <span style={{ fontFamily: "var(--mono)", fontSize: 13 }}>{owner.emailHint}</span>.
+                </>
+              ) : (
+                "The owner keeps their details private, so use the email you claimed or received the piece with."
+              )}
             </p>
             <div>
               <label htmlFor="owner-email" className={s.label}>Your email</label>
@@ -325,8 +312,9 @@ export default function TransferForm({
           <form onSubmit={handleFinalize} className={s.form}>
             {error && <ErrorNote>{error}</ErrorNote>}
             <div>
-              <label htmlFor="to-name" className={s.label}>Their name</label>
-              <input id="to-name" className={s.input} type="text" value={recipientName} onChange={(e) => setRecipientName(e.target.value)} required placeholder="Full name" />
+              <label htmlFor="to-name" className={s.label}>Their full name</label>
+              <input id="to-name" className={s.input} type="text" value={recipientName} onChange={(e) => setRecipientName(e.target.value)} required maxLength={120} aria-describedby="to-name-hint" />
+              <p id="to-name-hint" className={s.hint}>For their certificate. They check it, and choose whether it shows on the scan page, when they accept.</p>
             </div>
             <div>
               <label htmlFor="to-email" className={s.label}>Their email</label>
@@ -334,7 +322,7 @@ export default function TransferForm({
             </div>
             <div>
               <label htmlFor="sale-price" className={s.label}>
-                Sale price <span style={{ fontWeight: 400, color: "var(--quiet)" }}>(optional, shown on the record)</span>
+                Sale price <span style={{ fontWeight: 400, color: "var(--quiet)" }}>(optional, only shown if both names are public)</span>
               </label>
               <div className={s.row}>
                 <select aria-label="Currency" className={s.input} style={{ width: 96, flexShrink: 0, cursor: "pointer" }} value={currency} onChange={(e) => setCurrency(e.target.value)}>

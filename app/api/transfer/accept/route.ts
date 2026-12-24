@@ -8,15 +8,27 @@ import {
   fetchLogoDataUrl,
   certificateUrl,
 } from "@/lib/certificate";
+import { cleanName, isNamePublic } from "@/lib/owner-visibility";
 
 const admin = createAdminClient();
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
-  const { acceptance_token } = body as { acceptance_token?: string };
+  const { acceptance_token, legal_name, name_public } = body as {
+    acceptance_token?: string;
+    legal_name?: string;
+    name_public?: boolean;
+  };
 
   if (!acceptance_token) {
     return NextResponse.json({ error: "acceptance_token required" }, { status: 400 });
+  }
+
+  // The seller typed the recipient's name. The recipient confirms or corrects
+  // it here, because it goes on their certificate.
+  const confirmedName = cleanName(legal_name);
+  if (legal_name !== undefined && !confirmedName) {
+    return NextResponse.json({ error: "Enter your full legal name for the certificate." }, { status: 400 });
   }
 
   const now = new Date().toISOString();
@@ -86,6 +98,8 @@ export async function POST(request: Request) {
   // database transaction. Idempotent: returns no row if it was already resolved.
   const { data: rpcRows, error: rpcError } = await admin.rpc("complete_transfer", {
     p_transfer_id: transfer.id,
+    p_to_name: confirmedName,
+    p_name_public: isNamePublic(name_public),
   });
 
   if (rpcError) {
@@ -100,6 +114,7 @@ export async function POST(request: Request) {
   }
 
   const newOwner = { id: rpcResult.new_owner_id };
+  if (confirmedName) transfer.to_name = confirmedName;
 
   // Record the new owner's country (Vercel edge geo, country level) for Resale
   // Analytics. Best-effort — never blocks transfer completion.

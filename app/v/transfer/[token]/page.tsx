@@ -100,10 +100,10 @@ export default async function TransferAcceptPage({
                 <div className={s.fact} style={{ borderBottom: "none" }}><dt>Made by</dt><dd>{house}</dd></div>
               </dl>
               <p className={s.formLead} style={{ marginTop: 18 }}>
-                Accept only once you have the piece. Your name is added to its permanent record, and we email you a certificate.
+                Accept only once you have the piece. You become its owner on the permanent record, and we email you a certificate.
               </p>
               <div style={{ marginTop: 18 }}>
-                <AcceptTransferButton acceptanceToken={token} />
+                <AcceptTransferButton acceptanceToken={token} recipientName={transfer.to_name} />
               </div>
             </div>
           </section>

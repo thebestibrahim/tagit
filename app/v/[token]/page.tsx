@@ -8,6 +8,7 @@ import { headers } from "next/headers";
 import { Clock } from "lucide-react";
 import ClaimForm from "./ClaimForm";
 import ActionShell from "./ActionShell";
+import VisibilityManager from "./VisibilityManager";
 import VoiceWidget from "./VoiceWidget";
 import LocalTime from "@/components/ui/LocalTime";
 import { getFlagsForConsumerPage } from "@/lib/feature-flags/server";
@@ -22,6 +23,12 @@ import {
   ScanFooter,
 } from "@/components/consumer/scan-chrome";
 import { publicViewPhotos } from "@/lib/item-view/sides";
+import {
+  publicCurrentOwner,
+  publicOwnerEntries,
+  type OwnerRecordRow,
+  type PublicCurrentOwner,
+} from "@/lib/owner-visibility";
 import PieceSection from "@/components/consumer/PieceSection";
 
 const admin = createAdminClient();
@@ -65,17 +72,6 @@ async function logScan(tagId: string, result: string, headerStore: Awaited<Retur
     geo_location: geo,
   }).then(() => {});
 }
-
-type OwnershipRecord = {
-  id: string;
-  owner_name: string;
-  owner_email: string;
-  acquisition_type: string;
-  acquired_at: string;
-  sale_price: number | null;
-  currency: string;
-  is_current: boolean;
-};
 
 type Product = {
   id: string;
@@ -164,14 +160,14 @@ export default async function ScanPage({
     // Ownership chain resolves across the whole product group, not one tag.
     admin
       .from("ownership_records")
-      .select("id, owner_name, owner_email, acquisition_type, acquired_at, sale_price, currency, is_current")
+      .select("id, owner_name, owner_email, acquisition_type, acquired_at, acquired_from_id, sale_price, currency, is_current, name_public")
       .in("tag_id", siblingIds)
       .order("acquired_at", { ascending: true }),
     // Pending transfer is derived from an awaiting_acceptance row on any sibling
     // tag — not from a tag state.
     admin
       .from("transfer_requests")
-      .select("id, to_name, to_email")
+      .select("id")
       .in("tag_id", siblingIds)
       .eq("status", "awaiting_acceptance")
       .limit(1),
@@ -216,9 +212,12 @@ export default async function ScanPage({
       })
     : null;
 
-  const ownershipRecords = (ownershipData ?? []) as OwnershipRecord[];
-  const currentOwner = ownershipRecords.find((r) => r.is_current) ?? null;
-  const activeTransfer = ((activeTransferData ?? []) as { id: string; to_name: string; to_email: string }[])[0] ?? null;
+  // From here on only the public shapes are used. See lib/owner-visibility.
+  const ownerRows = (ownershipData ?? []) as unknown as OwnerRecordRow[];
+  const ownerEntries = publicOwnerEntries(ownerRows);
+  const currentRow = ownerRows.find((r) => r.is_current);
+  const currentOwner = currentRow ? publicCurrentOwner(currentRow) : null;
+  const activeTransferId = ((activeTransferData ?? []) as { id: string }[])[0]?.id ?? null;
   const hasPendingClaim = ((pendingClaimData ?? []) as { id: string }[]).length > 0;
 
   const theme = resolveScanTheme({
@@ -275,15 +274,15 @@ export default async function ScanPage({
             />
 
             <RecordList
-              entries={ownershipRecords.map((r) => ({
+              entries={ownerEntries.map((r) => ({
                 id: r.id,
-                name: r.owner_name,
-                current: r.is_current,
+                name: r.name,
+                current: r.current,
                 meta: (
                   <>
-                    {r.acquisition_type === "origin" ? "First owner" : "Transferred"} on{" "}
-                    <LocalTime iso={r.acquired_at} pattern="d MMM yyyy" />
-                    {r.sale_price ? `. ${r.currency} ${r.sale_price.toLocaleString()}` : ""}
+                    {r.acquisitionType === "origin" ? "First owner" : "Transferred"} on{" "}
+                    <LocalTime iso={r.acquiredAt} pattern="d MMM yyyy" />
+                    {r.price ? `. ${r.price}` : ""}
                   </>
                 ),
               }))}
@@ -294,11 +293,13 @@ export default async function ScanPage({
               product={product}
               maker={maker}
               currentOwner={currentOwner}
-              activeTransfer={activeTransfer}
+              activeTransferId={activeTransferId}
               hasPendingClaim={hasPendingClaim}
               accent={accent}
               primary={primary}
             />
+
+            {ownerEntries.length > 0 && <VisibilityManager tagId={tag.id} />}
           </>
         )}
 
@@ -345,7 +346,7 @@ function ActionSection({
   product,
   maker,
   currentOwner,
-  activeTransfer,
+  activeTransferId,
   hasPendingClaim,
   accent,
   primary,
@@ -353,8 +354,8 @@ function ActionSection({
   tag: { id: string; status: string; short_id: string };
   product: { name: string };
   maker: string;
-  currentOwner: OwnershipRecord | null;
-  activeTransfer: { id: string; to_name: string; to_email: string } | null;
+  currentOwner: PublicCurrentOwner | null;
+  activeTransferId: string | null;
   hasPendingClaim: boolean;
   accent: string;
   primary: string;
@@ -390,20 +391,13 @@ function ActionSection({
 
   // Owner actions for an item that has an owner (claimed → `owned`, or acquired
   // via a prior transfer → `transferred`). A pending onward transfer is derived
-  // from activeTransfer, not from a tag state.
+  // from activeTransferId, not from a tag state.
   if (["owned", "transferred"].includes(tag.status) && currentOwner) {
     return (
       <ActionShell
         tagId={tag.id}
-        hasPendingTransfer={!!activeTransfer}
-        currentOwner={{
-          owner_name: currentOwner.owner_name,
-          owner_email: currentOwner.owner_email,
-          currency: currentOwner.currency,
-        }}
-        activeTransfer={activeTransfer}
-        accent={accent}
-        primary={primary}
+        currentOwner={currentOwner}
+        activeTransferId={activeTransferId}
       />
     );
   }
