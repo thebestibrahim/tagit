@@ -25,5 +25,12 @@ export async function POST(request: Request) {
   await db.from("docs_users").upsert({ email, name: nameFromEmail(email) }, { onConflict: "email", ignoreDuplicates: true });
   await db.from("docs_users").update({ last_seen_at: new Date().toISOString() }).eq("email", email);
   await startSession(email);
+
+  // Housekeeping: used-up codes and ended sessions do not need keeping.
+  const now = Date.now();
+  await Promise.all([
+    db.from("docs_login_codes").delete().lt("expires_at", new Date(now - 86_400_000).toISOString()),
+    db.from("docs_sessions").delete().lt("expires_at", new Date(now).toISOString()),
+  ]);
   return NextResponse.json({ ok: true });
 }
