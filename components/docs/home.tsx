@@ -3,8 +3,9 @@
 import { useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FileText, Plus, Search, Upload } from "lucide-react";
+import { BookOpen, FileText, PencilLine, Plus, Search, Upload } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { greetingName, nameFromEmail, type DocMeta } from "@/lib/docs/shared";
 import { TEMPLATES } from "@/lib/docs/templates";
@@ -13,6 +14,7 @@ import { DocIcon, DocMenu, fail, PlaceItems, sectionOf, useDocs } from "./shell"
 
 const PLACE = { private: "Private", team: "Team", shared: "Shared with me" };
 
+type PdfChoice = { editable: boolean; keep: boolean };
 type Tab = "all" | keyof typeof PLACE;
 const TABS: [Tab, string][] = [["all", "All"], ["private", "Private"], ["team", "Team"], ["shared", "Shared with me"]];
 const EMPTY: Record<Tab, string> = {
@@ -34,17 +36,39 @@ export function Home() {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [importing, setImporting] = useState(false);
+  const [progress, setProgress] = useState("");
+  const [pdfFile, setPdfFile] = useState<File | null>(null);
 
   // Markdown, text and HTML become editable documents. Anything else (PDF,
   // Word, images) is attached to a new page so it can still be found and shared.
-  async function importFile(file: File) {
+  async function importFile(file: File, pdf?: PdfChoice) {
+    if (/\.pdf$/i.test(file.name) && !pdf) return setPdfFile(file);
     setImporting(true);
     try {
-      const title = file.name.replace(/\.[^.]+$/, "");
+      const title = file.name.replace(/\.[^.]+$/, "").replace(/[_]+/g, " ").trim().slice(0, 300);
+      // Read a PDF fully before making the page, so a file that cannot be
+      // converted leaves nothing half-made behind. Its pictures wait their turn.
+      const pictures: File[] = [];
+      let converted: unknown[] | null = null;
+      if (pdf?.editable) {
+        const { convertPdf } = await import("./pdf");
+        converted = await convertPdf(
+          await file.arrayBuffer(),
+          async (f) => `picture:${pictures.push(f) - 1}`,
+          (n, total) => setProgress(`Reading page ${n} of ${total}`)
+        );
+        setProgress("Saving…");
+      }
       const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
       const { id } = await api<{ id: string }>("/documents", "POST", { title });
       let content: unknown[];
-      if (["md", "markdown", "txt", "html", "htm"].includes(ext)) {
+      if (pdf) {
+        const urls = await Promise.all(pictures.map((f) => uploadFile(id, f)));
+        const text = JSON.parse(JSON.stringify(converted ?? []).replace(/"picture:(\d+)"/g, (_, n) => JSON.stringify(urls[+n]))) as unknown[];
+        const original = pdf.editable && !pdf.keep ? null : await uploadFile(id, file);
+        const view = original && { type: "pdf", props: { url: original, name: file.name, open: !pdf.editable } };
+        content = [...(view ? [view] : []), ...text, { type: "paragraph" }];
+      } else if (["md", "markdown", "txt", "html", "htm"].includes(ext)) {
         const { BlockNoteEditor } = await import("@blocknote/core");
         const editor = BlockNoteEditor.create();
         const text = await file.text();
@@ -57,9 +81,11 @@ export function Home() {
       await api(`/documents/${id}`, "PUT", { baseVersion: 1, title, icon: null, content });
       router.push(`${base}/d/${id}`);
       await refresh();
+      setPdfFile(null);
     } catch (err) {
       fail(err);
     }
+    setProgress("");
     setImporting(false);
   }
 
@@ -84,7 +110,7 @@ export function Home() {
           <h1>{now && (named ? `${hello}, ${named}` : hello)}</h1>
         </div>
         <div className="td-row">
-          <button className="td-btn" disabled={importing} onClick={() => input.current?.click()} title="Markdown, text and HTML become pages. PDF and Word are attached.">
+          <button className="td-btn" disabled={importing} onClick={() => input.current?.click()} title="PDF, Markdown, text and HTML can become pages. Other files are attached.">
             <Upload size={15} /> {importing ? "Importing…" : "Import"}
           </button>
           <DropdownMenu>
@@ -107,6 +133,16 @@ export function Home() {
           }}
         />
       </header>
+
+      {pdfFile && (
+        <PdfImport
+          name={pdfFile.name}
+          busy={importing}
+          progress={progress}
+          onClose={() => setPdfFile(null)}
+          onChoose={(choice) => importFile(pdfFile, choice)}
+        />
+      )}
 
       <button className="td-find" onClick={openSearch}>
         <Search size={17} /> Search titles and text <kbd>⌘P</kbd>
@@ -177,5 +213,46 @@ export function Home() {
         </button>
       )}
     </div>
+  );
+}
+
+function PdfImport({
+  name,
+  busy,
+  progress,
+  onClose,
+  onChoose,
+}: {
+  name: string;
+  busy: boolean;
+  progress: string;
+  onClose: () => void;
+  onChoose: (c: PdfChoice) => void;
+}) {
+  const [keep, setKeep] = useState(true);
+  return (
+    <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
+      <DialogContent className="td-dialog td-import">
+        <DialogTitle>Import a PDF</DialogTitle>
+        <p className="td-ellipsis">{name}</p>
+        <button className="td-choice" disabled={busy} onClick={() => onChoose({ editable: true, keep })}>
+          <PencilLine size={19} />
+          <strong>Turn it into an editable page</strong>
+          <span>Headings, lists, tables and pictures become normal content you can change. Complex layouts may need tidying.</span>
+        </button>
+        <button className="td-choice" disabled={busy} onClick={() => onChoose({ editable: false, keep: true })}>
+          <BookOpen size={19} />
+          <strong>Keep it as a PDF</strong>
+          <span>Shown on the page exactly as it is. You can make it editable later.</span>
+        </button>
+        <label className="td-row">
+          <input type="checkbox" checked={keep} disabled={busy} onChange={(e) => setKeep(e.target.checked)} />
+          When editable, also keep the original PDF at the top
+        </label>
+        <p role="status" className="td-note">
+          {busy && (progress || "Uploading…")}
+        </p>
+      </DialogContent>
+    </Dialog>
   );
 }

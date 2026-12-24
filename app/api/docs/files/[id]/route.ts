@@ -16,7 +16,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!file) return fail("File not found.", 404);
 
   const doc = file.docs_documents as unknown as { share_token: string | null; trashed_at: string | null };
-  const token = new URL(request.url).searchParams.get("s");
+  const query = new URL(request.url).searchParams;
+  const token = query.get("s");
+  const download = query.has("download");
   let allowed = !!token && token === doc.share_token && !doc.trashed_at;
   if (!allowed) {
     const user = await getDocsUser();
@@ -26,7 +28,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
   const { data, error } = await db.storage
     .from(FILES_BUCKET)
-    .createSignedUrl(file.path, 300, INLINE.test(file.mime) ? undefined : { download: file.name });
+    .createSignedUrl(file.path, 300, INLINE.test(file.mime) && !download ? undefined : { download: file.name });
   if (error) return fail("File not found.", 404);
   return NextResponse.redirect(data.signedUrl, { status: 302, headers: { "Cache-Control": "private, max-age=240" } });
 }

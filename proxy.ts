@@ -26,7 +26,8 @@ export async function proxy(request: NextRequest) {
   // Tagit Docs: docs.tagitlux.com serves /docs at its root and nothing else.
   // It has its own session, so the Supabase auth work below never runs for it.
   if (isDocsHost(host)) {
-    if (/^\/[\w-]+\.[a-z0-9]+$/i.test(pathname)) return NextResponse.next(); // logo, icons
+    // Logo and icons, and the PDF reader's decoders.
+    if (/^\/(pdfjs\/)?[\w-]+\.[a-z0-9]+$/i.test(pathname)) return NextResponse.next();
     const url = request.nextUrl.clone();
     if (pathname === "/docs" || pathname.startsWith("/docs/")) {
       url.pathname = pathname.slice("/docs".length) || "/";
