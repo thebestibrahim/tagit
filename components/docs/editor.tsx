@@ -2,11 +2,10 @@
 
 import "@blocknote/mantine/style.css";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import type { PartialBlock } from "@blocknote/core";
 import { BlockNoteView } from "@blocknote/mantine";
 import { useCreateBlockNote } from "@blocknote/react";
-import { Copy, Download, FolderInput, History, Link2, MoreHorizontal, Printer, Share2, SmilePlus, Trash2 } from "lucide-react";
+import { ChevronDown, Copy, Download, Folder, History, Link2, Lock, MoreHorizontal, Printer, Share2, SmilePlus, Trash2, Users } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -15,26 +14,30 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { nameFromEmail, type DocFull } from "@/lib/docs/shared";
+import { contentText, nameFromEmail, type DocFull } from "@/lib/docs/shared";
+import { TEMPLATES } from "@/lib/docs/templates";
 import { api, ApiError, download, uploadFile } from "./api";
 import { Reader, TABLES } from "./reader";
 import { ShareDialog } from "./share-dialog";
-import { fail, useDocs } from "./shell";
+import { fail, PlaceItems, placeOf, useDocs } from "./shell";
 
 const ICONS = "📄 🔎 🗒️ ✨ 🤝 📐 📈 💡 🎯 🧭 🏷️ 💎 👜 ⌚ 👗 🧵 🔐 🛡️ 📦 🚚 💳 📣 🎨 🌍 🗓️ ✅ ⚠️ ❤️".split(" ");
 const POLL_MS = 45_000;
 
+const isBlank = (blocks: { type: string }[]) => blocks.every((b) => b.type === "paragraph") && !contentText(blocks);
+
 type SaveState = "saved" | "dirty" | "saving" | "error";
 
 export function Editor({ doc: initial }: { doc: DocFull }) {
-  const { base, folders, patchDoc, refresh } = useDocs();
-  const router = useRouter();
-  const [doc, setDoc] = useState(initial);
+  const { base, docs, folders, patchDoc, refresh, moveDoc, duplicateDoc, trashDoc, onFlush } = useDocs();
+  const [own, setDoc] = useState(initial);
+  // The sidebar can move this document too, so its place comes from the list.
+  const listed = docs.find((d) => d.id === initial.id);
+  const doc = listed ? { ...own, team_role: listed.team_role, folder_id: listed.folder_id } : own;
+  const [blank, setBlank] = useState(() => isBlank(initial.content as { type: string }[]));
+  const titleRef = useRef<HTMLTextAreaElement>(null);
   const [title, setTitleState] = useState(initial.title);
   const [icon, setIconState] = useState(initial.icon);
   const [state, setState] = useState<SaveState>("saved");
@@ -119,13 +122,27 @@ export function Editor({ doc: initial }: { doc: DocFull }) {
     return () => clearTimeout(t);
   }, [retry, save]);
 
+  useEffect(() => {
+    onFlush(() => save());
+    return () => onFlush(null);
+  }, [onFlush, save]);
+
+  // Browsers without field-sizing need the title's height set by hand.
+  useEffect(() => {
+    const el = titleRef.current;
+    if (!el || CSS.supports("field-sizing", "content")) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [title]);
+
   const changed = useCallback(() => {
+    setBlank(isBlank(editor.document));
     if (applying.current || !canEdit) return;
     if (snapshot() === lastSaved.current) return;
     if (!inFlight.current) setState("dirty");
     clearTimeout(timer.current);
     timer.current = setTimeout(() => void save(), 1200);
-  }, [canEdit, save, snapshot]);
+  }, [canEdit, editor, save, snapshot]);
 
   const setMeta = (patch: Partial<typeof meta.current>) => {
     meta.current = { ...meta.current, ...patch };
@@ -143,6 +160,7 @@ export function Editor({ doc: initial }: { doc: DocFull }) {
       meta.current = { title: next.title, icon: next.icon };
       setTitleState(next.title);
       setIconState(next.icon);
+      setBlank(isBlank(next.content as { type: string }[]));
       setTimeout(() => (applying.current = false), 0);
     },
     [editor]
@@ -201,13 +219,34 @@ export function Editor({ doc: initial }: { doc: DocFull }) {
     return res;
   }
 
+  function applyTemplate(t: (typeof TEMPLATES)[number]) {
+    show({ title: meta.current.title || t.title, icon: meta.current.icon ?? t.icon, content: t.content });
+    patchDoc(id, meta.current);
+    void save();
+    titleRef.current?.focus();
+  }
+
   const link = () => `${window.location.origin}${base}/d/${id}`;
   const copy = (text: string) => navigator.clipboard.writeText(text).then(() => toast.success("Link copied"), fail);
-  const places = folders.filter((f) => f.scope === (doc.team_role ? "team" : "private"));
+  const place = placeOf(doc);
+  const placeName = folders.find((f) => f.id === doc.folder_id)?.name ?? (doc.team_role ? "Team" : "Private");
+  const PlaceIcon = doc.folder_id ? Folder : doc.team_role ? Users : Lock;
 
   return (
     <>
       <div className="td-bar">
+        {doc.role === "owner" && !doc.trashed_at && (
+          <DropdownMenu>
+            <DropdownMenuTrigger className="td-place" aria-label={`In ${placeName}. Move document`}>
+              <PlaceIcon size={14} />
+              <span className="td-ellipsis">{placeName}</span>
+              <ChevronDown size={13} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="w-64">
+              <PlaceItems current={place} onPick={(p) => moveDoc(id, p)} />
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
         <span className="td-status" role="status">
           {!canEdit
             ? doc.trashed_at
@@ -230,37 +269,9 @@ export function Editor({ doc: initial }: { doc: DocFull }) {
             <DropdownMenuItem onClick={() => copy(link())}>
               <Link2 /> Copy team link
             </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={async () => {
-                try {
-                  await save();
-                  const res = await api<{ id: string }>(`/documents/${id}`, "POST", { action: "duplicate" });
-                  await refresh();
-                  router.push(`${base}/d/${res.id}`);
-                } catch (err) {
-                  fail(err);
-                }
-              }}
-            >
+            <DropdownMenuItem onClick={() => duplicateDoc(id)}>
               <Copy /> Duplicate
             </DropdownMenuItem>
-            {doc.role === "owner" && (places.length > 0 || doc.folder_id) && (
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>
-                  <FolderInput /> Move to folder
-                </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent className="w-52">
-                  {places.map((f) => (
-                    <DropdownMenuItem key={f.id} disabled={f.id === doc.folder_id} onClick={() => act({ action: "move", folderId: f.id }).catch(fail)}>
-                      {f.name}
-                    </DropdownMenuItem>
-                  ))}
-                  {doc.folder_id && (
-                    <DropdownMenuItem onClick={() => act({ action: "move", folderId: null }).catch(fail)}>No folder</DropdownMenuItem>
-                  )}
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-            )}
             {canEdit && (
               <DropdownMenuItem onClick={() => setPanel("history")}>
                 <History /> Version history
@@ -278,20 +289,8 @@ export function Editor({ doc: initial }: { doc: DocFull }) {
             {doc.role === "owner" && !doc.trashed_at && (
               <>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  variant="destructive"
-                  onClick={async () => {
-                    try {
-                      await save();
-                      await act({ action: "trash" });
-                      toast.success("Moved to the trash");
-                      router.push(base || "/");
-                    } catch (err) {
-                      fail(err);
-                    }
-                  }}
-                >
-                  <Trash2 /> Move to trash
+                <DropdownMenuItem variant="destructive" onClick={() => trashDoc(id)}>
+                  <Trash2 /> Delete
                 </DropdownMenuItem>
               </>
             )}
@@ -342,6 +341,7 @@ export function Editor({ doc: initial }: { doc: DocFull }) {
         )}
         {canEdit ? (
           <textarea
+            ref={titleRef}
             className="td-title"
             aria-label="Title"
             placeholder="Untitled"
@@ -361,6 +361,18 @@ export function Editor({ doc: initial }: { doc: DocFull }) {
           <h1 className="td-title">{title || "Untitled"}</h1>
         )}
         <BlockNoteView editor={editor} editable={canEdit} onChange={changed} theme="light" />
+        {canEdit && blank && (
+          <section className="td-suggest" aria-label="Templates">
+            <h2>Or start from a template</h2>
+            <div>
+              {TEMPLATES.map((t) => (
+                <button key={t.id} title={t.hint} onClick={() => applyTemplate(t)}>
+                  <i>{t.icon}</i> {t.name}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
       </article>
 
       {panel === "share" && <ShareDialog doc={doc} act={act} copy={copy} link={link()} onClose={() => setPanel(null)} />}

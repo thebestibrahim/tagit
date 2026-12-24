@@ -9,8 +9,12 @@ export const POST = withDocsUser(async ({ request, user }) => {
     .object({ name: Name, scope: z.enum(["private", "team"]) })
     .safeParse(await request.json().catch(() => null));
   if (!parsed.success) return fail("Give the folder a name.", 400);
-  const { error } = await docsDb().from("docs_folders").insert({ ...parsed.data, owner_email: user.email });
-  return error ? fail("Could not create the folder.", 500) : NextResponse.json({ ok: true });
+  const { data, error } = await docsDb()
+    .from("docs_folders")
+    .insert({ ...parsed.data, owner_email: user.email })
+    .select("id")
+    .single();
+  return error ? fail("Could not create the folder.", 500) : NextResponse.json({ id: data.id });
 });
 
 export const PATCH = withDocsUser(async ({ request, user }) => {

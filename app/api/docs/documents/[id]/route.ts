@@ -56,7 +56,7 @@ const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("duplicate") }),
   z.object({ action: z.literal("trash") }),
   z.object({ action: z.literal("restore") }),
-  z.object({ action: z.literal("move"), folderId: z.uuid().nullable() }),
+  z.object({ action: z.literal("move"), folderId: z.uuid().nullable(), scope: z.enum(["private", "team"]) }),
   z.object({ action: z.literal("team"), role: Role.nullable() }),
   z.object({ action: z.literal("link"), on: z.boolean() }),
   z.object({ action: z.literal("invite"), email: z.string(), role: Role }),
@@ -112,12 +112,13 @@ export const POST = withDocsUser<P>(async ({ request, user, params }) => {
     case "restore":
       return update({ trashed_at: null });
     case "move": {
+      // A place is a section plus an optional folder in it. Moving into Team
+      // opens the document to the team; moving to Private closes it again.
       if (a.folderId) {
         const folder = (await listFolders(user.email)).find((f) => f.id === a.folderId);
-        const scope = doc.team_role ? "team" : "private";
-        if (!folder || folder.scope !== scope) return fail("Pick a folder in the same section.", 400);
+        if (!folder || folder.scope !== a.scope) return fail("That folder no longer exists.", 404);
       }
-      return update({ folder_id: a.folderId });
+      return update({ folder_id: a.folderId, team_role: a.scope === "team" ? doc.team_role ?? "edit" : null });
     }
     case "team":
       // Private and team folders are separate, so crossing over leaves the folder.
