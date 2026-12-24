@@ -1,14 +1,16 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { docsDb, fail, listDocs, listFolders, withDocsUser } from "@/lib/docs/server";
+import { docsDb, fail, isUuid, listDocs, listFolders, withDocsUser } from "@/lib/docs/server";
 import { cleanContent, contentText } from "@/lib/docs/shared";
 import { getTemplate } from "@/lib/docs/templates";
 
 export const GET = withDocsUser(async ({ request, user }) => {
   const q = new URL(request.url).searchParams;
+  const folder = q.get("folder");
+  if (folder && !isUuid(folder)) return fail("Folder not found.", 404);
   const [docs, folders] = await Promise.all([
-    listDocs(user.email, q.get("q"), q.get("trash") === "1"),
-    q.get("q") || q.get("trash") ? [] : listFolders(user.email),
+    listDocs(user.email, q.get("q"), q.get("trash") === "1", folder),
+    q.get("q") || q.get("trash") || folder ? [] : listFolders(user.email),
   ]);
   return NextResponse.json({ docs, folders });
 });

@@ -7,15 +7,15 @@ import { BookOpen, FileText, PencilLine, Plus, Search, Upload } from "lucide-rea
 import { format, formatDistanceToNow } from "date-fns";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { greetingName, nameFromEmail, type DocMeta } from "@/lib/docs/shared";
+import { greetingName, type DocMeta } from "@/lib/docs/shared";
 import { TEMPLATES } from "@/lib/docs/templates";
 import { api, uploadFile } from "./api";
-import { DocIcon, DocMenu, fail, PlaceItems, sectionOf, useDocs } from "./shell";
-
-const PLACE = { private: "Private", team: "Team", shared: "Shared with me" };
+import { DocTable, sorted, SortSelect, usePlaceName, type Sort } from "./doc-table";
+import { FolderGrid } from "./folder-page";
+import { fail, PlaceItems, sectionOf, useDocs } from "./shell";
 
 type PdfChoice = { editable: boolean; keep: boolean };
-type Tab = "all" | keyof typeof PLACE;
+type Tab = "all" | "private" | "team" | "shared";
 const TABS: [Tab, string][] = [["all", "All"], ["private", "Private"], ["team", "Team"], ["shared", "Shared with me"]];
 const EMPTY: Record<Tab, string> = {
   all: "Nothing here yet. Start with a template above, or a blank document.",
@@ -29,9 +29,11 @@ const opened = typeof window === "undefined" ? null : new Date();
 const never = () => () => {};
 
 export function Home() {
-  const { user, base, docs, folders, createDoc, refresh, openSearch } = useDocs();
+  const { user, base, docs, createDoc, refresh, openSearch } = useDocs();
   const now = useSyncExternalStore(never, () => opened, () => null);
   const [tab, setTab] = useState<Tab>("all");
+  const place = usePlaceName();
+  const [sort, setSort] = useState<Sort>("edited");
   const [all, setAll] = useState(false);
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
@@ -69,10 +71,11 @@ export function Home() {
         const view = original && { type: "pdf", props: { url: original, name: file.name, open: !pdf.editable } };
         content = [...(view ? [view] : []), ...text, { type: "paragraph" }];
       } else if (["md", "markdown", "txt", "html", "htm"].includes(ext)) {
-        const { BlockNoteEditor } = await import("@blocknote/core");
-        const editor = BlockNoteEditor.create();
+        const [{ BlockNoteEditor }, { schema }] = await Promise.all([import("@blocknote/core"), import("./pdf-block")]);
+        const editor = BlockNoteEditor.create({ schema });
         const text = await file.text();
-        content = ext.startsWith("htm") ? await editor.tryParseHTMLToBlocks(text) : await editor.tryParseMarkdownToBlocks(text);
+        const { readHtml, readMarkdown } = await import("./paste");
+        content = ext.startsWith("htm") ? readHtml(editor, text) : readMarkdown(editor, text);
       } else {
         const url = await uploadFile(id, file);
         const type = file.type.startsWith("image/") ? "image" : "file";
@@ -97,9 +100,8 @@ export function Home() {
   // nothing in them stay in the list below but do not take up a card.
   const written = docs.filter((d) => d.title || d.snippet);
   const recent = [...written.filter((d) => d.updated_by === user.email), ...written.filter((d) => d.updated_by !== user.email)].slice(0, 3);
-  const listed = docs.filter((d) => tab === "all" || sectionOf(d) === tab);
+  const listed = sorted(docs.filter((d) => tab === "all" || sectionOf(d) === tab), sort);
   const shown = all ? listed : listed.slice(0, 12);
-  const place = (d: DocMeta) => folders.find((f) => f.id === d.folder_id)?.name ?? PLACE[sectionOf(d)];
   const when = (d: DocMeta) => formatDistanceToNow(new Date(d.updated_at), { addSuffix: true });
 
   return (
@@ -145,7 +147,7 @@ export function Home() {
       )}
 
       <button className="td-find" onClick={openSearch}>
-        <Search size={17} /> Search titles and text <kbd>⌘P</kbd>
+        <Search size={17} /> Search titles, text and folders <kbd>⌘P</kbd>
       </button>
 
       {recent.length > 0 && (
@@ -166,6 +168,8 @@ export function Home() {
         </>
       )}
 
+      <FolderGrid />
+
       <h2 className="td-h">Start from a template</h2>
       <div className="td-cards">
         {TEMPLATES.map((t) => (
@@ -185,25 +189,11 @@ export function Home() {
               {label}
             </button>
           ))}
+          <SortSelect value={sort} onChange={setSort} />
         </div>
       </div>
       {shown.length ? (
-        <ul className="td-list">
-          {shown.map((d) => (
-            <li key={d.id} className="td-folder">
-              <Link href={`${base}/d/${d.id}`} prefetch={false}>
-                <DocIcon icon={d.icon} />
-                <strong className="td-ellipsis">{d.title || "Untitled"}</strong>
-                <span className="td-ellipsis">{place(d)}</span>
-                <span className="td-ellipsis" suppressHydrationWarning>
-                  {when(d)}
-                  {d.updated_by !== user.email && ` by ${nameFromEmail(d.updated_by)}`}
-                </span>
-              </Link>
-              <DocMenu doc={d} />
-            </li>
-          ))}
-        </ul>
+        <DocTable docs={shown} />
       ) : (
         <p className="td-empty">{EMPTY[tab]}</p>
       )}

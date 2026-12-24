@@ -66,7 +66,10 @@ export function prepare(content: unknown[]): DocsBlock[] | undefined {
 }
 
 export function slashItems(editor: DocsEditor): DefaultReactSuggestionItem[] {
-  const items = getDefaultReactSlashMenuItems(editor);
+  // "Toggle" is the editor's word; people also look for "collapsible".
+  const items = getDefaultReactSlashMenuItems(editor).map((i) =>
+    /toggle/i.test(i.title) ? { ...i, aliases: [...(i.aliases ?? []), "collapsible", "collapse", "section", "fold", "accordion"] } : i
+  );
   const media = items.findLastIndex((i) => i.group === "Media");
   items.splice(media + 1, 0, {
     title: "PDF",

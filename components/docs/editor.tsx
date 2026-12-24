@@ -12,7 +12,7 @@ import {
   useComponentsContext,
   useCreateBlockNote,
 } from "@blocknote/react";
-import { ChevronDown, Copy, Download, Folder, History, Link2, Lock, MessageSquare, MessageSquarePlus, MoreHorizontal, Printer, Share2, SmilePlus, Trash2, Users } from "lucide-react";
+import { ChevronDown, Copy, Download, Folder, History, Link2, ListCollapse, ListTree, Lock, MessageSquare, MessageSquarePlus, MoreHorizontal, Printer, Share2, SmilePlus, Trash2, Users } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -27,6 +27,7 @@ import { contentText, nameFromEmail, type DocFull } from "@/lib/docs/shared";
 import { TEMPLATES } from "@/lib/docs/templates";
 import { api, ApiError, download, uploadFile } from "./api";
 import { CommentsPanel, selectedAnchor, SelectToComment, useComments, type Anchor } from "./comments";
+import { FoldButton, foldAll } from "./fold";
 import { pasteHandler } from "./paste";
 import { prepare, schema, slashItems, type DocsBlock } from "./pdf-block";
 import { Reader, TABLES } from "./reader";
@@ -300,6 +301,16 @@ export function Editor({ doc: initial }: { doc: DocFull }) {
                 <History /> Version history
               </DropdownMenuItem>
             )}
+            {canEdit && (
+              <>
+                <DropdownMenuItem onClick={() => foldAll(editor, true)}>
+                  <ListCollapse /> Make sections collapsible
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => foldAll(editor, false)}>
+                  <ListTree /> Make sections plain again
+                </DropdownMenuItem>
+              </>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onClick={async () => download(`${title || "Untitled"}.md`, `# ${title}\n\n${await editor.blocksToMarkdownLossy(editor.document)}`)}
@@ -389,6 +400,7 @@ export function Editor({ doc: initial }: { doc: DocFull }) {
             formattingToolbar={() => (
               <FormattingToolbar>
                 {getFormattingToolbarItems()}
+                <FoldButton key="fold" />
                 <CommentButton key="comment" onPick={comments.start} />
               </FormattingToolbar>
             )}

@@ -17,7 +17,16 @@ export type DocMeta = {
   snippet: string | null;
 };
 
-export type DocFolder = { id: string; name: string; scope: "private" | "team"; owner_email: string };
+export const FOLDER_COLORS = ["red", "orange", "yellow", "green", "teal", "blue", "purple", "pink"] as const;
+export type FolderColor = (typeof FOLDER_COLORS)[number];
+export type DocFolder = {
+  id: string;
+  name: string;
+  scope: "private" | "team";
+  owner_email: string;
+  icon: string | null;
+  color: FolderColor | null;
+};
 export type DocMember = { email: string; role: "view" | "edit" };
 export type DocUser = { email: string; name: string };
 
