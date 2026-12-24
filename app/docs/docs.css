@@ -248,3 +248,35 @@ html:has(.td-root) { color-scheme: light !important; }
 }
 @media (max-width: 480px) { .td-status { display: none; } }
 @media print { .td-comments, .td-float { display: none !important; } }
+
+/* PDFs */
+.td-import { max-width: min(480px, calc(100% - 2rem)) !important; gap: 10px !important; }
+.td-import > p { margin: 0; color: var(--color-slate); font-size: 13px; }
+.td-import label { font-size: 13px; color: var(--app-body); }
+.td-import input { accent-color: var(--color-deep-gold); }
+.td-import .td-note { min-height: 18px; }
+.td-choice { display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: 10px; padding: 14px; border: 1px solid var(--app-edge); border-radius: 10px; text-align: left; }
+.td-choice:hover:not(:disabled) { border-color: var(--color-gold); background: var(--color-pearl); }
+.td-choice svg { grid-row: span 2; margin-top: 2px; color: var(--color-deep-gold); }
+.td-choice strong { font-size: 14.5px; font-weight: 600; }
+.td-choice span { margin-top: 2px; font-size: 13px; line-height: 1.45; color: var(--color-slate); }
+.td-pdf { width: 100%; border: 1px solid var(--app-edge); border-radius: 10px; overflow: hidden; font-size: 14px; user-select: none; }
+.td-pdf-bar { display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 8px; background: #fff; }
+.td-pdf-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; min-height: 32px; border-radius: 6px; font-weight: 500; text-align: left; }
+.td-pdf-name svg { flex: none; color: var(--color-slate); }
+.td-pdf-name small { flex: none; font-size: 12.5px; font-weight: 400; color: var(--color-slate); }
+.td-chev-shut { transform: rotate(-90deg); }
+.td-pdf .td-icon-btn { color: var(--color-graphite); }
+.td-pdf-pages { max-height: min(78vh, 900px); overflow-y: auto; display: grid; gap: 14px; padding: 16px; background: var(--color-linen); border-top: 1px solid var(--app-edge); }
+.td-pdf-pages canvas { display: block; width: 100%; aspect-ratio: 1 / 1.414; background: #fff; box-shadow: var(--shadow-md); }
+.td-pdf-pages p { margin: 24px; text-align: center; color: var(--color-graphite); }
+.td-pdf-pick { display: flex; align-items: center; gap: 9px; width: 100%; padding: 14px 16px; border-radius: 9px; background: var(--color-smoke); color: var(--color-graphite); font-size: 14px; cursor: pointer; }
+.td-pdf-pick:hover { background: var(--color-linen); }
+.td-pdf-pick:focus-within { outline: 2px solid var(--color-gold); }
+.td-pdf-pick input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+@media (max-width: 560px) { .td-pdf-bar:has(.td-btn) { flex-wrap: wrap; } .td-pdf-bar:has(.td-btn) .td-pdf-name { flex-basis: 100%; } .td-pdf-pages { padding: 8px; } }
+@media print { .td-pdf-bar .td-btn, .td-pdf-bar .td-icon-btn { display: none; } .td-pdf-pages { max-height: none; } }
+
+/* A selected block shows only while you are working in the page, in gold. */
+.bn-editor { --bn-block-selection-background: transparent; --bn-block-selection-border-color: transparent; }
+.bn-editor.ProseMirror-focused { --bn-block-selection-border-color: rgba(184, 148, 93, 0.45); }

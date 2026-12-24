@@ -2,12 +2,13 @@
 
 import "@blocknote/mantine/style.css";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { PartialBlock } from "@blocknote/core";
+import { filterSuggestionItems } from "@blocknote/core/extensions";
 import { BlockNoteView } from "@blocknote/mantine";
 import {
   FormattingToolbar,
   FormattingToolbarController,
   getFormattingToolbarItems,
+  SuggestionMenuController,
   useComponentsContext,
   useCreateBlockNote,
 } from "@blocknote/react";
@@ -26,6 +27,7 @@ import { contentText, nameFromEmail, type DocFull } from "@/lib/docs/shared";
 import { TEMPLATES } from "@/lib/docs/templates";
 import { api, ApiError, download, uploadFile } from "./api";
 import { CommentsPanel, selectedAnchor, SelectToComment, useComments, type Anchor } from "./comments";
+import { prepare, schema, slashItems, type DocsBlock } from "./pdf-block";
 import { Reader, TABLES } from "./reader";
 import { ShareDialog } from "./share-dialog";
 import { fail, PlaceItems, placeOf, useDocs } from "./shell";
@@ -58,7 +60,8 @@ export function Editor({ doc: initial }: { doc: DocFull }) {
   const canEdit = doc.role !== "view" && !doc.trashed_at;
 
   const editor = useCreateBlockNote({
-    initialContent: initial.content.length ? (initial.content as PartialBlock[]) : undefined,
+    schema,
+    initialContent: prepare(initial.content),
     tables: TABLES,
     uploadFile: (file: File) =>
       uploadFile(id, file).catch((err) => {
@@ -164,7 +167,7 @@ export function Editor({ doc: initial }: { doc: DocFull }) {
   const show = useCallback(
     (next: { title: string; icon: string | null; content: unknown[] }) => {
       applying.current = true;
-      editor.replaceBlocks(editor.document, next.content.length ? (next.content as PartialBlock[]) : [{ type: "paragraph" }]);
+      editor.replaceBlocks(editor.document, prepare(next.content) ?? ([{ type: "paragraph" }] as DocsBlock[]));
       meta.current = { title: next.title, icon: next.icon };
       setTitleState(next.title);
       setIconState(next.icon);
@@ -376,7 +379,8 @@ export function Editor({ doc: initial }: { doc: DocFull }) {
         ) : (
           <h1 className="td-title">{title || "Untitled"}</h1>
         )}
-        <BlockNoteView editor={editor} editable={canEdit} onChange={changed} theme="light" formattingToolbar={false}>
+        <BlockNoteView editor={editor} editable={canEdit} onChange={changed} theme="light" formattingToolbar={false} slashMenu={false}>
+          <SuggestionMenuController triggerCharacter="/" getItems={async (q) => filterSuggestionItems(slashItems(editor), q)} />
           <FormattingToolbarController
             formattingToolbar={() => (
               <FormattingToolbar>
