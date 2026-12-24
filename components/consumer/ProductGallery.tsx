@@ -2,6 +2,12 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import dynamic from "next/dynamic";
+import { Rotate3d } from "lucide-react";
+import type { ViewPhotos } from "@/lib/item-view/sides";
+
+// Fetched only when a buyer asks for it, so a scan stays quick.
+const ItemViewer = dynamic(() => import("@/components/item-view/ItemViewer"), { ssr: false });
 
 type Frame = {
   height?: number;
@@ -14,24 +20,29 @@ type Frame = {
  * Scan-page product imagery. One photo → the framed hero exactly as before.
  * Multiple → the hero plus a quiet row of tappable thumbnails beneath; tapping
  * swaps the hero with a soft fade. Frame (height/aspect/fit/padding) is passed
- * per template so it matches minimal / editorial / classic layouts.
+ * per template so it matches minimal / editorial / classic layouts. A piece with
+ * a 3D view also gets a button that swaps the hero for one the buyer can turn.
  */
 export default function ProductGallery({
   photos,
+  view3d,
   alt,
   frame,
   accent = "#0A0A0B",
 }: {
   photos: string[];
+  view3d?: ViewPhotos | null;
   alt: string;
   frame: Frame;
   accent?: string;
 }) {
   const [active, setActive] = useState(0);
+  const [turning, setTurning] = useState(false);
   if (!photos || photos.length === 0) return null;
 
   const index = Math.min(active, photos.length - 1);
   const multiple = photos.length > 1;
+  const inView = turning && !!view3d;
 
   return (
     <div>
@@ -60,7 +71,36 @@ export default function ProductGallery({
             animation: "tg-fade 360ms ease",
           }}
         />
-        {multiple && (
+        {inView && <ItemViewer photos={view3d} name={alt} />}
+        {view3d && !turning && (
+          <button
+            type="button"
+            onClick={() => setTurning(true)}
+            style={{
+              position: "absolute",
+              left: "50%",
+              bottom: 16,
+              transform: "translateX(-50%)",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 8,
+              minHeight: 44,
+              padding: "0 18px 0 14px",
+              border: "none",
+              borderRadius: 99,
+              backgroundColor: "#0A0A0B",
+              color: "#FAFAF8",
+              fontSize: 14.5,
+              fontWeight: 500,
+              whiteSpace: "nowrap",
+              cursor: "pointer",
+            }}
+          >
+            <Rotate3d size={18} aria-hidden />
+            Turn it around
+          </button>
+        )}
+        {multiple && !inView && (
           <span
             style={{
               position: "absolute",
@@ -82,7 +122,7 @@ export default function ProductGallery({
         )}
       </div>
 
-      {multiple && (
+      {(multiple || inView) && (
         <div
           style={{
             display: "flex",
@@ -94,12 +134,15 @@ export default function ProductGallery({
           }}
         >
           {photos.map((p, i) => {
-            const on = i === index;
+            const on = !inView && i === index;
             return (
               <button
                 key={p + i}
                 type="button"
-                onClick={() => setActive(i)}
+                onClick={() => {
+                  setActive(i);
+                  setTurning(false);
+                }}
                 aria-label={`View image ${i + 1}`}
                 aria-current={on}
                 style={{

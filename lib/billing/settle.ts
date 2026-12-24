@@ -4,6 +4,8 @@ import { getNextBillingDate } from "@/lib/billing/pricing";
 import { invoiceNumber } from "@/lib/billing/invoices";
 import { sendPaymentConfirmedEmail } from "@/lib/email";
 import { log } from "@/lib/logger";
+import { notifyOrder } from "@/lib/orders/notify";
+import { releaseAllowance } from "@/lib/orders/allowance";
 
 type DB = SupabaseClient<Database>;
 
@@ -67,8 +69,7 @@ export async function settleInvoice(
   let periodLabel: string | undefined;
 
   if (invoice.type === "batch" && invoice.batch_id) {
-    // Batch is now approved for fulfilment.
-    await admin.from("tag_batches").update({ status: "processing" }).eq("id", invoice.batch_id);
+    await startProduction(admin, invoice);
   } else if (invoice.type === "subscription" && invoice.subscription_id) {
     const { data: sub } = await admin
       .from("subscriptions")
@@ -117,4 +118,30 @@ export async function settleInvoice(
   }
 
   return { alreadyPaid: false };
+}
+
+// Money for an order has arrived. Only an order that is waiting for it moves
+// into production; one already being made or shipped is never pulled back.
+async function startProduction(admin: DB, invoice: Invoice): Promise<void> {
+  const batchId = invoice.batch_id!;
+  const { data: moved, error } = (await admin
+    .from("tag_batches")
+    .update({ status: "processing" })
+    .eq("id", batchId)
+    .in("status", ["pending", "awaiting_payment"])
+    .select("id")) ?? {};
+  if (error) log.error("billing/settle", `Paid order ${batchId} did not move to production`, error);
+  if (moved?.length) return notifyOrder(admin, batchId, "paid");
+
+  // Paid from an old checkout tab after the order was closed: honour the money.
+  const { data: reopened } = (await admin
+    .from("tag_batches")
+    .update({ status: "processing", closed_at: null, close_reason: null })
+    .eq("id", batchId)
+    .in("status", ["declined", "cancelled"])
+    .select("batch_size, cards_quantity")) ?? {};
+  if (reopened?.length) {
+    await releaseAllowance(admin, invoice.company_id, reopened[0].batch_size ?? 0, reopened[0].cards_quantity ?? 0);
+    await notifyOrder(admin, batchId, "paid_after_close");
+  }
 }

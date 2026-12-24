@@ -84,7 +84,7 @@ export async function POST(
   const oldChip = oldChipData as ChipRow | null;
   if (!oldChip || oldChip.company_id !== user.id || oldChip.product_id !== product.id) {
     return NextResponse.json(
-      { error: "The chip being replaced is not linked to this product." },
+      { error: "The tag or card being replaced is not linked to this product." },
       { status: 404 }
     );
   }
@@ -104,7 +104,7 @@ export async function POST(
   // ── 4. Replacement chip belongs to this brand ──
   if (newChip.company_id !== user.id) {
     return NextResponse.json(
-      { error: "That chip is not in your inventory." },
+      { error: "That tag or card is not in your inventory." },
       { status: 404 }
     );
   }
@@ -122,7 +122,7 @@ export async function POST(
   // ── 6. Replacement chip has no product attached ──
   if (newChip.product_id) {
     return NextResponse.json(
-      { error: "That chip is already assigned to a product." },
+      { error: "That tag or card is already assigned to a product." },
       { status: 409 }
     );
   }
@@ -130,7 +130,7 @@ export async function POST(
   // ── 7. Replacement chip is not decommissioned or flagged ──
   if (newChip.status === "decommissioned" || newChip.status === "flagged") {
     return NextResponse.json(
-      { error: "That chip is decommissioned or flagged and can't be used." },
+      { error: "That tag or card is decommissioned or flagged and can't be used." },
       { status: 409 }
     );
   }
@@ -167,12 +167,12 @@ export async function POST(
 
   if (rpcError) {
     log.error("company/replace-chip", "replace_chip RPC failed", rpcError);
-    return NextResponse.json({ error: "Failed to replace chip." }, { status: 500 });
+    return NextResponse.json({ error: "Failed to replace this tag or card." }, { status: 500 });
   }
 
   const result = (rpcRows ?? [])[0] as { replacement_id: string; new_status: string } | undefined;
   if (!result) {
-    return NextResponse.json({ error: "Failed to replace chip." }, { status: 500 });
+    return NextResponse.json({ error: "Failed to replace this tag or card." }, { status: 500 });
   }
 
   // ── Notify the current owner (best-effort — never breaks the replacement) ──

@@ -66,7 +66,7 @@ export default async function BatchesPage({
             Batches
           </h1>
           <p className="page-desc">
-            Order history and dispatch status
+            Every order, from request to delivery
           </p>
         </div>
         <Link

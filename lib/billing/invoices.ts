@@ -17,10 +17,10 @@ import { initializeTransaction, buildReference } from "@/lib/paystack";
 import { sendBatchInvoiceEmail, sendSubscriptionInvoiceEmail, sendTrialEndedInvoiceEmail, sendPlanActivationEmail } from "@/lib/email";
 import { generateInvoicePdf } from "@/lib/billing/invoice-pdf";
 import { log } from "@/lib/logger";
+import { PAYMENT_WINDOW_DAYS } from "@/lib/orders/shared";
 
 type DB = SupabaseClient<Database>;
 
-const BATCH_DUE_DAYS = 7;
 const SUBSCRIPTION_DUE_DAYS = 14;
 
 // Mirrors the brand_pricing column defaults — used when a brand has no custom row.
@@ -47,6 +47,21 @@ export function invoiceNumber(inv: Pick<Invoice, "id" | "created_at">): string {
   return `TGT-${year}-${inv.id.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
 }
 
+// A brand's volume tiers and active BATCH discount (never the subscription
+// discount). The order form's price and the invoice both come from here.
+export async function loadOrderPricing(supabase: DB, companyId: string) {
+  const { data: pricing } = await supabase
+    .from("brand_pricing")
+    .select("tag_tiers, card_tiers")
+    .eq("company_id", companyId)
+    .maybeSingle();
+  return {
+    tagTiers: pricing ? asTiers(pricing.tag_tiers) : DEFAULT_TIERS,
+    cardTiers: pricing ? asTiers(pricing.card_tiers) : DEFAULT_TIERS,
+    discount: await getActiveBatchDiscount(supabase, companyId),
+  };
+}
+
 // ── Create a batch (chip order) invoice ──────────────────────────────────────
 // Applies the active BATCH discount only. Sets batch status to awaiting_payment.
 export async function createBatchInvoice(
@@ -61,14 +76,7 @@ export async function createBatchInvoice(
     .single();
   if (batchErr || !batch) throw new Error(`Batch ${batchId} not found`);
 
-  const { data: pricing } = await supabase
-    .from("brand_pricing")
-    .select("tag_tiers, card_tiers")
-    .eq("company_id", companyId)
-    .maybeSingle();
-
-  const tagTiers = pricing ? asTiers(pricing.tag_tiers) : DEFAULT_TIERS;
-  const cardTiers = pricing ? asTiers(pricing.card_tiers) : DEFAULT_TIERS;
+  const { tagTiers, cardTiers, discount } = await loadOrderPricing(supabase, companyId);
 
   const tagsQty = batch.batch_size ?? 0;
   const cardsQty = batch.cards_quantity ?? 0;
@@ -107,8 +115,6 @@ export async function createBatchInvoice(
     });
   }
 
-  // Active BATCH discount only — never the subscription discount.
-  const discount = await getActiveBatchDiscount(supabase, companyId);
   let discountAmount = 0;
   let amount = subtotal;
   if (discount) {
@@ -135,7 +141,7 @@ export async function createBatchInvoice(
       amount,
       discount_id: discount?.id ?? null,
       discount_percentage: discount?.percentage ?? null,
-      due_date: isoDate(addDays(new Date(), BATCH_DUE_DAYS)),
+      due_date: isoDate(addDays(new Date(), PAYMENT_WINDOW_DAYS)),
       batch_id: batchId,
     })
     .select("*")
@@ -148,8 +154,9 @@ export async function createBatchInvoice(
   // One batch order consumes one unit of the batch discount.
   if (discount) await consumeDiscount(supabase, discount.id);
 
-  // Batch is only dispatched after the invoice is paid.
-  await supabase.from("tag_batches").update({ status: "awaiting_payment" }).eq("id", batchId);
+  // Batch is only made after the invoice is paid.
+  const { error: statusErr } = (await supabase.from("tag_batches").update({ status: "awaiting_payment" }).eq("id", batchId)) ?? {};
+  if (statusErr) throw new Error(`Failed to update batch status: ${statusErr.message}`);
 
   return invoice;
 }

@@ -705,18 +705,37 @@ export async function sendPlanActivationEmail(
   await resend.emails.send({ from: FROM, to, subject: `Welcome to Tagit — your ${opts.planName} plan`, html, attachments: invoiceAttachments(opts) });
 }
 
+// Plain order updates (received, shipped, declined and so on).
+export async function sendOrderEmail(
+  to: string,
+  opts: { subject: string; heading: string; lines: string[]; link: { text: string; url: string } }
+) {
+  const html = base(
+    `
+    ${eyebrow("Your order")}
+    ${heading(esc(opts.heading))}
+    ${opts.lines.map((l) => para(esc(l))).join("")}
+    ${button(opts.link.text, opts.link.url)}
+  `,
+    { preheader: esc(opts.lines[0]) }
+  );
+  // Resend reports failures in its result instead of throwing.
+  const { error } = await resend.emails.send({ from: FROM, to, replyTo: "info@tagitlux.com", subject: opts.subject, html });
+  if (error) throw new Error(error.message);
+}
+
 export async function sendBatchInvoiceEmail(to: string, opts: InvoiceEmailOpts) {
   const html = base(
     `
     ${eyebrow(`Invoice ${opts.invoiceNumber}`)}
-    ${heading("Invoice for your tag order")}
-    ${para(`${opts.companyName}, here is the invoice for your tag order. Your batch will be produced and dispatched once payment is received.`)}
+    ${heading("Your order is approved")}
+    ${para(`${opts.companyName}, we have approved your order. Pay below and we will start making it. It usually takes 5 to 10 working days, longer if there are any issues.`)}
     ${invoiceTable(opts)}
-    <p style="margin:20px 0 0;font-family:${SANS};font-size:13px;color:${MUTE}">Please pay by ${fmtDate(opts.dueDate)} so we can ship your tags.</p>
+    <p style="margin:20px 0 0;font-family:${SANS};font-size:13px;color:${MUTE}">Please pay by ${fmtDate(opts.dueDate)}. After that the order is cancelled and nothing is owed.</p>
   `,
-    { preheader: `Invoice for your tag order — ${formatNaira(opts.amount)}` }
+    { preheader: `Order approved. ${formatNaira(opts.amount)} to pay.` }
   );
-  await resend.emails.send({ from: FROM, to, subject: `Invoice for your tag order — ${opts.invoiceNumber}`, html, attachments: invoiceAttachments(opts) });
+  await resend.emails.send({ from: FROM, to, subject: `Order approved, ready to pay (${opts.invoiceNumber})`, html, attachments: invoiceAttachments(opts) });
 }
 
 // Payment receipt — sent when an invoice is settled. Doubles as the brand's
@@ -740,7 +759,7 @@ export async function sendPaymentConfirmedEmail(
 ) {
   const what =
     opts.type === "batch"
-      ? "Your tag order is now approved and will be processed."
+      ? "We are now making your order. It usually takes 5 to 10 working days, longer if there are any issues."
       : opts.periodLabel
       ? `Your subscription is active for ${opts.periodLabel}.`
       : "Your subscription is active.";
@@ -870,3 +889,73 @@ export async function sendAccountSuspendedEmail(
 }
 
 export { APP_URL };
+
+// ── Tagit Docs (internal) ────────────────────────────────────────────────────
+// Resend reports failures in the result instead of throwing, so check it: a
+// sign-in code that never left must not look like it was sent.
+export async function sendDocsCodeEmail(to: string, code: string) {
+  const html = base(
+    `
+    ${eyebrow("Tagit Docs")}
+    ${heading("Your sign-in code")}
+    ${para("Enter this code to open Tagit Docs.")}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:24px 0 8px">
+      <tr><td align="center" style="padding:22px;background:${PAPER};border:1px solid ${LINE};border-radius:12px">
+        <div style="font-family:${MONO};font-size:34px;font-weight:600;letter-spacing:0.34em;color:${INK};padding-left:0.34em">${code}</div>
+        <div style="margin-top:10px;font-family:${MONO};font-size:10px;letter-spacing:0.14em;text-transform:uppercase;color:${MUTE}">Expires in 10 minutes</div>
+      </td></tr>
+    </table>
+    ${para(`<span style="font-size:13px;color:${MUTE}">If you didn’t ask for this, you can ignore this email.</span>`)}
+  `,
+    { preheader: "Your one-time code for Tagit Docs. Expires in 10 minutes." }
+  );
+  const text = `Your Tagit Docs sign-in code: ${code}\n\nIt expires in 10 minutes. If you didn't ask for this, you can ignore this email.`;
+  const { error } = await resend.emails.send({ from: FROM, to, subject: "Your Tagit Docs sign-in code", html, text });
+  if (error) throw new Error(error.message);
+}
+
+export async function sendDocsInviteEmail(
+  to: string,
+  opts: { from: string; title: string; role: "view" | "edit"; url: string }
+) {
+  const can = opts.role === "edit" ? "view and edit" : "view";
+  const html = base(`
+    ${eyebrow("Tagit Docs")}
+    ${heading("A document was shared with you")}
+    ${para(`<strong style="color:${INK};font-weight:600">${esc(opts.from)}</strong> invited you to ${can} <strong style="color:${INK};font-weight:600">${esc(opts.title)}</strong>.`)}
+    ${button("Open document", opts.url)}
+  `);
+  const { error } = await resend.emails.send({
+    from: FROM,
+    to,
+    subject: `${opts.from} shared "${opts.title}" with you`,
+    html,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function sendDocsCommentEmail(
+  to: string,
+  opts: { from: string; title: string; body: string; quote: string | null; kind: "comment" | "reply" | "mention"; url: string }
+) {
+  const did = { comment: "commented on", reply: "replied in", mention: "mentioned you in" }[opts.kind];
+  const text = opts.body.length > 600 ? `${opts.body.slice(0, 600)}…` : opts.body;
+  const html = base(
+    `
+    ${eyebrow("Tagit Docs")}
+    ${heading(opts.kind === "mention" ? "You were mentioned" : opts.kind === "reply" ? "New reply" : "New comment")}
+    ${para(`<strong style="color:${INK};font-weight:600">${esc(opts.from)}</strong> ${did} <strong style="color:${INK};font-weight:600">${esc(opts.title)}</strong>.`)}
+    ${opts.quote ? `<p style="margin:0 0 12px;font-family:${SANS};font-size:13px;line-height:1.6;color:${MUTE}">On “${esc(opts.quote.slice(0, 200))}”</p>` : ""}
+    <div style="margin:0 0 24px;padding:16px 18px;background:${PAPER};border:1px solid ${LINE};border-radius:10px;font-family:${SANS};font-size:15px;line-height:1.6;color:${INK}">${esc(text).replace(/\n/g, "<br>")}</div>
+    ${button("Open comment", opts.url)}
+  `,
+    { preheader: esc(text.slice(0, 120)) }
+  );
+  const { error } = await resend.emails.send({
+    from: FROM,
+    to,
+    subject: `${opts.from} ${did} "${opts.title}"`.replace(/[\r\n]+/g, " "),
+    html,
+  });
+  if (error) throw new Error(error.message);
+}

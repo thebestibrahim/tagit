@@ -1,5 +1,9 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { log } from "@/lib/logger";
+import { closeOrder } from "@/lib/orders/actions";
+import { PAYMENT_REMINDER_DAYS_BEFORE } from "@/lib/orders/shared";
+import { sendOrderEmail } from "@/lib/email";
+import { formatNaira } from "@/lib/billing/pricing";
 import { NextResponse } from "next/server";
 import {
   createSubscriptionInvoice,
@@ -127,6 +131,14 @@ export async function GET(request: Request) {
       const daysOverdue = daysBetween(dueDate, today);
       const now = new Date().toISOString();
 
+      // A tag order that was not paid in time is cancelled. It is not a debt.
+      if (i.type === "batch") {
+        if (i.batch_id) {
+          await closeOrder(admin, i.batch_id, { as: "cancelled", from: ["awaiting_payment"], reason: "Not paid in time.", event: "expired" });
+        }
+        continue;
+      }
+
       if (daysOverdue >= SUSPENSION_DAY && !i.suspended_at) {
         await admin.from("invoices").update({ status: "overdue", suspended_at: now }).eq("id", i.id);
         await admin
@@ -188,6 +200,39 @@ export async function GET(request: Request) {
     }
   } catch (err) {
     log.error("cron/billing", "Task 3/4 (overdue) failed", err);
+  }
+
+  // ── Task 5 — one reminder before an approved order expires ──────────────
+  try {
+    const remindBy = new Date(today.getTime() + PAYMENT_REMINDER_DAYS_BEFORE * 86400000).toISOString().slice(0, 10);
+    const { data: expiring } = await admin
+      .from("invoices")
+      .select("id, amount, due_date, companies(name, email)")
+      .eq("type", "batch")
+      .eq("status", "sent")
+      .is("reminder_3_sent_at", null)
+      .gte("due_date", todayStr)
+      .lte("due_date", remindBy);
+
+    for (const inv of expiring ?? []) {
+      const company = (inv as unknown as { companies: { name: string; email: string } | null }).companies;
+      const payUrl = invoicePayUrl(inv.id);
+      if (company?.email && payUrl) {
+        await sendOrderEmail(company.email, {
+          subject: "Your approved order is waiting for payment",
+          heading: "Still want this order?",
+          lines: [
+            `${company.name}, your order of ${formatNaira(inv.amount)} is approved and waiting for payment.`,
+            `Pay by ${new Date(inv.due_date).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}, or it will be cancelled.`,
+          ],
+          link: { text: "Pay now", url: payUrl },
+        }).catch((e) => log.error("cron/billing", "Order reminder email", e));
+      }
+      await admin.from("invoices").update({ reminder_3_sent_at: new Date().toISOString() }).eq("id", inv.id);
+      result.reminders += 1;
+    }
+  } catch (err) {
+    log.error("cron/billing", "Task 5 (order reminders) failed", err);
   }
 
   return NextResponse.json({ ok: true, ...result });

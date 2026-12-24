@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient as createServerClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
+import { parseView3DInput } from "@/lib/item-view/sides";
 
 export async function POST(request: Request) {
   const authClient = await createServerClient();
@@ -8,7 +9,7 @@ export async function POST(request: Request) {
 
   if (!user) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
 
-  const { tag_ids, company_id, name, industry_fields, retail_price, currency, photos } = await request.json();
+  const { tag_ids, company_id, name, industry_fields, retail_price, currency, photos, view_3d } = await request.json();
 
   if (company_id !== user.id) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
@@ -17,6 +18,9 @@ export async function POST(request: Request) {
   if (!Array.isArray(tag_ids) || tag_ids.length === 0 || !name) {
     return NextResponse.json({ error: "At least one tag and a product name are required." }, { status: 400 });
   }
+
+  const view = view_3d === undefined ? null : parseView3DInput(view_3d, user.id);
+  if (view && !view.ok) return NextResponse.json({ error: view.error }, { status: 400 });
 
   const admin = createAdminClient();
 
@@ -56,6 +60,7 @@ export async function POST(request: Request) {
       currency: currency ?? "NGN",
       photos: photos ?? [],
       ai_persona_config: {},
+      ...(view ? { view_3d: view.value } : {}),
     })
     .select("id")
     .single();

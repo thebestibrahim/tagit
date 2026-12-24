@@ -59,3 +59,17 @@ export async function consumeDiscount(
     .update({ used, is_active: isActive })
     .eq("id", discountId);
 }
+
+// Gives back the one use a cancelled order took. If the brand has since been
+// given another active discount of the same type, the old one stays retired.
+export async function restoreDiscount(supabase: DB, discountId: string): Promise<void> {
+  const { data: discount } = await supabase
+    .from("discounts")
+    .select("used, company_id, type, is_active")
+    .eq("id", discountId)
+    .single();
+  if (!discount || discount.used <= 0) return;
+  if (!discount.is_active && (await getActiveDiscount(supabase, discount.company_id, discount.type))) return;
+
+  await supabase.from("discounts").update({ used: discount.used - 1, is_active: true }).eq("id", discountId);
+}

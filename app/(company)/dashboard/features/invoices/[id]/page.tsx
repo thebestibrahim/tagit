@@ -89,6 +89,12 @@ export default async function InvoiceDetailPage({ params, searchParams }: { para
           </div>
         </div>
 
+        {invoice.batch_id && (
+          <Link href={`/dashboard/id-keys/batches/${invoice.batch_id}`} className="mt-6 inline-flex items-center gap-1.5 text-body-sm font-medium print:hidden" style={{ color: "var(--color-charcoal)" }}>
+            View this order <ArrowRight size={14} />
+          </Link>
+        )}
+
         {pay_error === "1" && (
           <div className="mt-8 p-4 rounded-xl" style={{ backgroundColor: "#FEF2F2", border: "1px solid #FECACA" }}>
             <p className="font-semibold" style={{ color: "#991B1B", fontSize: "var(--text-body-sm)" }}>We couldn&apos;t start checkout</p>

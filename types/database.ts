@@ -886,6 +886,7 @@ export type Database = {
           photos: string[] | null
           retail_price: number | null
           updated_at: string | null
+          view_3d: Json | null
         }
         Insert: {
           ai_persona_config?: Json | null
@@ -898,6 +899,7 @@ export type Database = {
           photos?: string[] | null
           retail_price?: number | null
           updated_at?: string | null
+          view_3d?: Json | null
         }
         Update: {
           ai_persona_config?: Json | null
@@ -910,6 +912,7 @@ export type Database = {
           photos?: string[] | null
           retail_price?: number | null
           updated_at?: string | null
+          view_3d?: Json | null
         }
         Relationships: [
           {
@@ -970,10 +973,13 @@ export type Database = {
           cards_quantity: number
           company_id: string
           created_at: string | null
+          close_reason: string | null
+          closed_at: string | null
           created_by: string | null
           id: string
           industry: string
           notes: string | null
+          reviewed_at: string | null
           shipped_at: string | null
           status: string
         }
@@ -984,10 +990,13 @@ export type Database = {
           cards_quantity?: number
           company_id: string
           created_at?: string | null
+          close_reason?: string | null
+          closed_at?: string | null
           created_by?: string | null
           id?: string
           industry: string
           notes?: string | null
+          reviewed_at?: string | null
           shipped_at?: string | null
           status?: string
         }
@@ -998,10 +1007,13 @@ export type Database = {
           cards_quantity?: number
           company_id?: string
           created_at?: string | null
+          close_reason?: string | null
+          closed_at?: string | null
           created_by?: string | null
           id?: string
           industry?: string
           notes?: string | null
+          reviewed_at?: string | null
           shipped_at?: string | null
           status?: string
         }

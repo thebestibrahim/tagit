@@ -2,7 +2,8 @@ import { createClient as createServerClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { log } from "@/lib/logger";
 import { isBrandFlagEnabled } from "@/lib/feature-flags/server";
-import { createBatchInvoice, sendInvoiceEmail } from "@/lib/billing/invoices";
+import { loadOrderPricing } from "@/lib/billing/invoices";
+import { notifyOrder } from "@/lib/orders/notify";
 import { validateChipQuantity, addOrderTotals, MINIMUM_ORDER } from "@/lib/billing/limits";
 import { NextResponse } from "next/server";
 import type { BatchType } from "@/types/database";
@@ -136,15 +137,19 @@ export async function POST(request: Request) {
     if (incErr) log.error("company/batch-request", "Total increment failed", incErr);
   }
 
-  // Auto-invoice the chip order: price from the brand's volume tiers, apply any
-  // active BATCH discount, generate a Paystack link, set 'awaiting_payment'.
-  // Best-effort — a billing failure must not lose the brand's order.
-  try {
-    const invoice = await createBatchInvoice(admin, batch.id, user.id);
-    await sendInvoiceEmail(admin, invoice.id, "batch");
-  } catch (err) {
-    log.error("company/batch-request", "Batch invoicing failed", err);
-  }
+  // No invoice yet: the brand pays only after we approve the order.
+  await notifyOrder(admin, batch.id, "received");
 
-  return NextResponse.json({ success: true });
+  return NextResponse.json({ success: true, batch_id: batch.id });
+}
+
+// What this brand would pay, so the order form can show the price up front.
+export async function GET() {
+  const authClient = await createServerClient();
+  const { data: { user } } = await authClient.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  // Only what the form needs: the discount row also holds internal notes.
+  const { tagTiers, cardTiers, discount } = await loadOrderPricing(createAdminClient(), user.id);
+  return NextResponse.json({ tagTiers, cardTiers, discount: discount && { percentage: discount.percentage } });
 }

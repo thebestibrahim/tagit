@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isTagitHostname } from "@/lib/domains/validate";
+import { isDocsHost } from "@/lib/docs/shared";
 import { NextResponse, type NextRequest } from "next/server";
 
 // Look up a verified custom domain and return the brand slug, or null.
@@ -21,6 +22,22 @@ async function resolveCustomDomain(host: string): Promise<string | null> {
 export async function proxy(request: NextRequest) {
   const host = request.headers.get("host")?.split(":")[0] ?? "";
   const { pathname } = request.nextUrl;
+
+  // Tagit Docs: docs.tagitlux.com serves /docs at its root and nothing else.
+  // It has its own session, so the Supabase auth work below never runs for it.
+  if (isDocsHost(host)) {
+    if (/^\/[\w-]+\.[a-z0-9]+$/i.test(pathname)) return NextResponse.next(); // logo, icons
+    const url = request.nextUrl.clone();
+    if (pathname === "/docs" || pathname.startsWith("/docs/")) {
+      url.pathname = pathname.slice("/docs".length) || "/";
+      return NextResponse.redirect(url);
+    }
+    url.pathname = `/docs${pathname === "/" ? "" : pathname}`;
+    return NextResponse.rewrite(url);
+  }
+  if (isTagitHostname(host) && (pathname === "/docs" || pathname.startsWith("/docs/"))) {
+    return NextResponse.next();
+  }
 
   // Custom domain resolution: if this request is coming from a brand's own domain
   // (not tagitlux.com), look up the slug and rewrite to /{slug}.

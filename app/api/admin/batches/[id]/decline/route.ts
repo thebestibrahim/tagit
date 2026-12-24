@@ -1,13 +1,12 @@
 import { createClient as createServerClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { log } from "@/lib/logger";
+import { closeOrder } from "@/lib/orders/actions";
 import { NextResponse } from "next/server";
 
-export async function DELETE(
-  _request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  const { id: batchId } = await params;
+// Before approval this declines the order; after approval, but before payment,
+// it cancels it. The record is kept either way so the brand can see why.
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
 
   const authClient = await createServerClient();
   const { data: { user } } = await authClient.auth.getUser();
@@ -15,20 +14,19 @@ export async function DELETE(
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
 
+  const body = await request.json().catch(() => ({}));
+  const reason = typeof body.reason === "string" ? body.reason : null;
   const admin = createAdminClient();
 
-  const { data: batch } = await admin
-    .from("tag_batches")
-    .select("status")
-    .eq("id", batchId)
-    .single();
+  const { data: batch } = await admin.from("tag_batches").select("status").eq("id", id).single();
+  const reviewing = batch?.status === "pending";
 
-  if (!batch || (batch as { status: string }).status !== "pending") {
-    return NextResponse.json({ error: "Can only decline pending requests." }, { status: 400 });
-  }
-
-  const { error } = await admin.from("tag_batches").delete().eq("id", batchId);
-  if (error) { log.error("admin/batches/decline", "Delete failed", error); return NextResponse.json({ error: "Internal server error" }, { status: 500 }); }
-
+  const result = await closeOrder(admin, id, {
+    as: reviewing ? "declined" : "cancelled",
+    from: reviewing ? ["pending"] : ["awaiting_payment"],
+    reason,
+    event: reviewing ? "declined" : "cancelled",
+  });
+  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
   return NextResponse.json({ success: true });
 }

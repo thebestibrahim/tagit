@@ -21,6 +21,7 @@ export const TRIAL_NOTICE_DAYS = [7, 1] as const;
 type RowStatus = SubscriptionStatus | "unconfigured";
 
 export interface OpenInvoiceLite {
+  type?: string;
   id: string;
   status: string; // 'sent' | 'overdue' | ...
   due_date: string; // ISO date (yyyy-mm-dd)
@@ -67,7 +68,8 @@ function fmt(iso: string | null): string {
 // The single open invoice that drives delinquency: prefer overdue, else the
 // oldest still-open ('sent') one. Returns null when nothing is outstanding.
 export function pickOpenInvoice(invoices: OpenInvoiceLite[]): OpenInvoiceLite | null {
-  const open = invoices.filter((i) => i.status === "sent" || i.status === "overdue");
+  // Unpaid tag orders expire on their own and never suspend an account.
+  const open = invoices.filter((i) => i.type !== "batch" && (i.status === "sent" || i.status === "overdue"));
   if (open.length === 0) return null;
   open.sort((a, b) => a.due_date.localeCompare(b.due_date));
   return open[0];
