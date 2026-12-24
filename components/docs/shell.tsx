@@ -3,15 +3,28 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronRight, FileText, Folder, LogOut, Menu, MoreHorizontal, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { Check, ChevronRight, Copy, FileText, Folder, FolderInput, FolderPlus, Lock, LogOut, Menu, MoreHorizontal, Pencil, Plus, Search, Trash2, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { Wordmark } from "@/components/ui/Wordmark";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import type { DocFolder, DocMeta, DocUser } from "@/lib/docs/shared";
 import { api } from "./api";
 
 type NewDoc = { template?: string; team?: boolean; folderId?: string; title?: string };
+/** Where a document lives: a section, and maybe a folder inside it. */
+export type Place = { scope: "private" | "team"; folderId: string | null };
 type Ctx = {
   user: DocUser;
   base: string;
@@ -20,6 +33,12 @@ type Ctx = {
   refresh: () => Promise<void>;
   patchDoc: (id: string, patch: Partial<DocMeta>) => void;
   createDoc: (input?: NewDoc) => Promise<void>;
+  moveDoc: (id: string, place: Place) => Promise<void>;
+  duplicateDoc: (id: string) => Promise<void>;
+  trashDoc: (id: string) => Promise<void>;
+  newFolder: (scope: Place["scope"], then?: (folderId: string) => void) => void;
+  /** The open editor puts its save here, so actions never outrun typing. */
+  onFlush: (save: (() => Promise<void>) | null) => void;
 };
 
 const DocsContext = createContext<Ctx | null>(null);
@@ -82,6 +101,57 @@ export function Shell({
     [base, refresh, router]
   );
 
+  const flush = useRef<(() => Promise<void>) | null>(null);
+  const onFlush = useCallback((save: (() => Promise<void>) | null) => {
+    flush.current = save;
+  }, []);
+
+  const moveDoc = useCallback(
+    async (id: string, place: Place) => {
+      try {
+        await api(`/documents/${id}`, "POST", { action: "move", ...place });
+        await refresh();
+        toast.success(place.scope === "team" ? "Moved. Everyone at Tagit can open it." : "Moved");
+      } catch (err) {
+        fail(err);
+      }
+    },
+    [refresh]
+  );
+
+  const duplicateDoc = useCallback(
+    async (id: string) => {
+      try {
+        await flush.current?.();
+        const res = await api<{ id: string }>(`/documents/${id}`, "POST", { action: "duplicate" });
+        await refresh();
+        router.push(`${base}/d/${res.id}`);
+      } catch (err) {
+        fail(err);
+      }
+    },
+    [base, refresh, router]
+  );
+
+  const trashDoc = useCallback(
+    async (id: string) => {
+      try {
+        await flush.current?.();
+        await api(`/documents/${id}`, "POST", { action: "trash" });
+        if (window.location.pathname.endsWith(`/d/${id}`)) router.push(base || "/");
+        await refresh();
+        toast.success("Moved to the trash", {
+          action: { label: "Undo", onClick: () => void api(`/documents/${id}`, "POST", { action: "restore" }).then(refresh, fail) },
+        });
+      } catch (err) {
+        fail(err);
+      }
+    },
+    [base, refresh, router]
+  );
+
+  const newFolder = useCallback((scope: Place["scope"], then?: (id: string) => void) => setNaming({ kind: "folder", scope, then }), []);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "p" && !e.shiftKey) {
@@ -94,8 +164,8 @@ export function Shell({
   }, []);
 
   const ctx = useMemo(
-    () => ({ user: { ...user, name }, base, docs, folders, refresh, patchDoc, createDoc }),
-    [user, name, base, docs, folders, refresh, patchDoc, createDoc]
+    () => ({ user: { ...user, name }, base, docs, folders, refresh, patchDoc, createDoc, moveDoc, duplicateDoc, trashDoc, newFolder, onFlush }),
+    [user, name, base, docs, folders, refresh, patchDoc, createDoc, moveDoc, duplicateDoc, trashDoc, newFolder, onFlush]
   );
 
   const tree = (scope: "private" | "team", title: string) => {
@@ -106,7 +176,7 @@ export function Shell({
       <section className="td-section">
         <div className="td-section-head">
           <h2>{title}</h2>
-          <button aria-label={`New folder in ${title}`} title="New folder" onClick={() => setNaming({ kind: "folder", scope })}>
+          <button aria-label={`New folder in ${title}`} title="New folder" onClick={() => newFolder(scope)}>
             <Folder size={14} />
           </button>
           <button aria-label={`New document in ${title}`} title="New document" onClick={() => createDoc({ team: scope === "team" })}>
@@ -149,9 +219,14 @@ export function Shell({
           <button className="td-side-item" onClick={() => setSearching(true)}>
             <Search size={15} /> Search <kbd>⌘P</kbd>
           </button>
-          <button className="td-side-item" onClick={() => createDoc()}>
-            <Plus size={15} /> New document
-          </button>
+          <DropdownMenu>
+            <DropdownMenuTrigger className="td-side-item">
+              <Plus size={15} /> New document
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="w-64">
+              <PlaceItems onPick={(p) => createDoc({ team: p.scope === "team", folderId: p.folderId ?? undefined })} />
+            </DropdownMenuContent>
+          </DropdownMenu>
           <nav className="td-tree" aria-label="Documents">
             {tree("private", "Private")}
             {tree("team", "Team")}
@@ -199,19 +274,85 @@ export function Shell({
   );
 }
 
+/** Menu items for choosing a place. Used to create in it and to move to it. */
+export function PlaceItems({ current, onPick }: { current?: Place; onPick: (p: Place) => void }) {
+  const { folders, newFolder } = useDocs();
+  const section = (scope: Place["scope"], title: string, hint: string, Icon: typeof Lock) => {
+    const row = (folderId: string | null, name: string, icon: React.ReactNode) => {
+      const here = current?.scope === scope && current.folderId === folderId;
+      return (
+        <DropdownMenuItem key={folderId ?? scope} disabled={here} onClick={() => onPick({ scope, folderId })}>
+          {icon}
+          <span className="td-ellipsis">{name}</span>
+          {here && <Check className="ml-auto" />}
+        </DropdownMenuItem>
+      );
+    };
+    return (
+      <DropdownMenuGroup>
+        <DropdownMenuLabel>{hint}</DropdownMenuLabel>
+        {row(null, title, <Icon />)}
+        {folders.filter((f) => f.scope === scope).map((f) => row(f.id, f.name, <Folder />))}
+        <DropdownMenuItem onClick={() => newFolder(scope, (folderId) => onPick({ scope, folderId }))}>
+          <FolderPlus /> New folder…
+        </DropdownMenuItem>
+      </DropdownMenuGroup>
+    );
+  };
+  return (
+    <>
+      {section("private", "Private", "Only you", Lock)}
+      <DropdownMenuSeparator />
+      {section("team", "Team", "Everyone at Tagit", Users)}
+    </>
+  );
+}
+
+export const placeOf = (d: Pick<DocMeta, "team_role" | "folder_id">): Place => ({
+  scope: d.team_role ? "team" : "private",
+  folderId: d.folder_id,
+});
+
 function DocRow({ doc }: { doc: DocMeta }) {
-  const { base } = useDocs();
+  const { base, moveDoc, duplicateDoc, trashDoc } = useDocs();
   const active = usePathname().endsWith(`/d/${doc.id}`);
   return (
-    <Link
-      href={`${base}/d/${doc.id}`}
-      prefetch={false}
-      className={active ? "td-side-item td-active" : "td-side-item"}
-      aria-current={active ? "page" : undefined}
-    >
-      <DocIcon icon={doc.icon} />
-      <span className="td-ellipsis">{doc.title || "Untitled"}</span>
-    </Link>
+    <div className="td-folder">
+      <Link
+        href={`${base}/d/${doc.id}`}
+        prefetch={false}
+        className={active ? "td-side-item td-active" : "td-side-item"}
+        aria-current={active ? "page" : undefined}
+      >
+        <DocIcon icon={doc.icon} />
+        <span className="td-ellipsis">{doc.title || "Untitled"}</span>
+      </Link>
+      <DropdownMenu>
+        <DropdownMenuTrigger className="td-icon-btn td-row-menu" aria-label={`Options for ${doc.title || "Untitled"}`}>
+          <MoreHorizontal size={14} />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent className="w-52">
+          {doc.role === "owner" && (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>
+                <FolderInput /> Move to
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="w-60">
+                <PlaceItems current={placeOf(doc)} onPick={(p) => moveDoc(doc.id, p)} />
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          )}
+          <DropdownMenuItem onClick={() => duplicateDoc(doc.id)}>
+            <Copy /> Duplicate
+          </DropdownMenuItem>
+          {doc.role === "owner" && (
+            <DropdownMenuItem variant="destructive" onClick={() => trashDoc(doc.id)}>
+              <Trash2 /> Delete
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   );
 }
 
@@ -222,7 +363,9 @@ export function DocIcon({ icon }: { icon: string | null }) {
 function FolderRow({ folder, docs, onRename }: { folder: DocFolder; docs: DocMeta[]; onRename: () => void }) {
   const { user, createDoc, refresh } = useDocs();
   const pathname = usePathname();
-  const [open, setOpen] = useState(docs.some((d) => pathname.endsWith(d.id)));
+  // Open around the page you are on, until you open or close it yourself.
+  const [toggled, setOpen] = useState<boolean | null>(null);
+  const open = toggled ?? docs.some((d) => pathname.endsWith(d.id));
   return (
     <div>
       <div className="td-folder">
@@ -268,7 +411,7 @@ function FolderRow({ folder, docs, onRename }: { folder: DocFolder; docs: DocMet
   );
 }
 
-type Naming = { kind: "folder"; scope: "private" | "team" } | { kind: "rename"; folder: DocFolder } | { kind: "me" };
+type Naming = { kind: "folder"; scope: Place["scope"]; then?: (folderId: string) => void } | { kind: "rename"; folder: DocFolder } | { kind: "me" };
 
 function NameDialog({
   naming,
@@ -294,9 +437,14 @@ function NameDialog({
         await api("/me", "PATCH", { name: value });
         onMyName(value.trim());
       } else {
-        if (naming.kind === "folder") await api("/folders", "POST", { name: value, scope: naming.scope });
-        else await api("/folders", "PATCH", { id: naming.folder.id, name: value });
-        await refresh();
+        if (naming.kind === "folder") {
+          const { id } = await api<{ id: string }>("/folders", "POST", { name: value, scope: naming.scope });
+          await refresh();
+          naming.then?.(id);
+        } else {
+          await api("/folders", "PATCH", { id: naming.folder.id, name: value });
+          await refresh();
+        }
       }
       onClose();
     } catch (err) {
