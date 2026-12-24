@@ -22,6 +22,7 @@ import {
 import type { DocFolder, DocMeta, DocUser } from "@/lib/docs/shared";
 import { api } from "./api";
 import { InstallApp } from "./install";
+import { ThemeMenu } from "./theme";
 
 type NewDoc = { template?: string; team?: boolean; folderId?: string; title?: string };
 /** Where a document lives: a section, and maybe a folder inside it. */
@@ -254,6 +255,7 @@ export function Shell({
           </nav>
           <div className="td-side-foot">
             <InstallApp base={base} />
+            <ThemeMenu />
             <Link className={pathname.endsWith("/trash") ? "td-side-item td-active" : "td-side-item"} href={`${base}/trash`}>
               <Trash2 size={15} /> Trash
             </Link>

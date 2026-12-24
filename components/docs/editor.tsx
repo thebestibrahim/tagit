@@ -32,6 +32,7 @@ import { prepare, schema, slashItems, type DocsBlock } from "./pdf-block";
 import { Reader, TABLES } from "./reader";
 import { ShareDialog } from "./share-dialog";
 import { fail, PlaceItems, placeOf, useDocs } from "./shell";
+import { useDocsTheme } from "./theme";
 
 const ICONS = "📄 🔎 🗒️ ✨ 🤝 📐 📈 💡 🎯 🧭 🏷️ 💎 👜 ⌚ 👗 🧵 🔐 🛡️ 📦 🚚 💳 📣 🎨 🌍 🗓️ ✅ ⚠️ ❤️".split(" ");
 const POLL_MS = 45_000;
@@ -60,6 +61,7 @@ export function Editor({ doc: initial }: { doc: DocFull }) {
   const id = initial.id;
   const canEdit = doc.role !== "view" && !doc.trashed_at;
 
+  const theme = useDocsTheme();
   const editor = useCreateBlockNote({
     schema,
     initialContent: prepare(initial.content),
@@ -381,7 +383,7 @@ export function Editor({ doc: initial }: { doc: DocFull }) {
         ) : (
           <h1 className="td-title">{title || "Untitled"}</h1>
         )}
-        <BlockNoteView editor={editor} editable={canEdit} onChange={changed} theme="light" formattingToolbar={false} slashMenu={false}>
+        <BlockNoteView editor={editor} editable={canEdit} onChange={changed} theme={theme} formattingToolbar={false} slashMenu={false}>
           <SuggestionMenuController triggerCharacter="/" getItems={async (q) => filterSuggestionItems(slashItems(editor), q)} />
           <FormattingToolbarController
             formattingToolbar={() => (
