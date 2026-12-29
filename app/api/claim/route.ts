@@ -6,20 +6,21 @@ import { claimExpiresAt, releaseExpiredClaims } from "@/lib/claims";
 import { checkOtpProof } from "@/lib/otp";
 import { getSiblingTagIds } from "@/lib/tags";
 import { normalizeEmail } from "@/lib/utils";
-import { cleanName, isNamePublic } from "@/lib/owner-visibility";
+import { cleanName, isNamePublic, parseDisplayName } from "@/lib/owner-visibility";
 import { headers } from "next/headers";
 
 const admin = createAdminClient();
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
-  const { tag_id, claimant_name: rawClaimantName, claimant_email: rawClaimantEmail, claim_location, verification, name_public } = body as {
+  const { tag_id, claimant_name: rawClaimantName, claimant_email: rawClaimantEmail, claim_location, verification, name_public, display_name } = body as {
     tag_id?: string;
     claimant_name?: string;
     claimant_email?: string;
     claim_location?: string;
     verification?: string;
     name_public?: boolean;
+    display_name?: string;
   };
   const claimant_name = cleanName(rawClaimantName);
 
@@ -28,6 +29,11 @@ export async function POST(request: Request) {
   }
 
   const claimant_email = normalizeEmail(rawClaimantEmail);
+
+  const displayName = isNamePublic(name_public) ? parseDisplayName(display_name, claimant_name) : null;
+  if (displayName === undefined) {
+    return NextResponse.json({ error: "Enter the name you want to show." }, { status: 400 });
+  }
 
   // The email was confirmed at /api/claim/verify; this is the proof of it.
   if (!(await checkOtpProof(admin, verification, claimant_email, "claim"))) {
@@ -123,6 +129,7 @@ export async function POST(request: Request) {
       claimant_email,
       // Private unless they asked to be shown.
       name_public: isNamePublic(name_public),
+      display_name: displayName,
       claim_ip: ip,
       claim_location: (claim_location?.trim() || geoCountry) ?? null,
       status: "pending",

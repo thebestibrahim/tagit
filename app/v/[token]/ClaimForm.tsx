@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 import s from "@/components/consumer/consumer.module.css";
+import CodeStep from "@/components/consumer/CodeStep";
 import VisibilityChoice from "@/components/consumer/VisibilityChoice";
 
 type Step = "form" | "otp" | "choose" | "success";
@@ -13,60 +14,60 @@ export default function ClaimForm({
 }: {
   tagId: string;
   productName: string;
-  /** Kept for callers; the theme now comes from the page's custom properties. */
-  accent?: string;
-  primary?: string;
 }) {
   const [step, setStep] = useState<Step>("form");
   const [name, setName] = useState("");
-  const [namePublic, setNamePublic] = useState(false);
+  const [namePublic, setNamePublic] = useState(true);
+  // Null until they edit it, so it follows their legal name.
+  const [editedName, setEditedName] = useState<string | null>(null);
+  const displayName = editedName ?? name;
   const [email, setEmail] = useState("");
-  const [otp, setOtp] = useState("");
   const [verification, setVerification] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  async function handleSendOtp(e: React.FormEvent) {
-    e.preventDefault();
-    setError("");
-    setLoading(true);
+  // Each step replaces the last, so take screen readers to its heading. The
+  // code step focuses its own field.
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (step === "choose" || step === "success") heading.current?.focus();
+  }, [step]);
 
+  async function sendCode(): Promise<boolean> {
+    setError("");
     const res = await fetch("/api/otp/send", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, purpose: "claim" }),
-    });
+    }).catch(() => null);
+    if (res?.ok) return true;
+    const data = await res?.json().catch(() => null);
+    setError(data?.error || "We couldn't send the code. Check your connection and try again.");
+    return false;
+  }
 
-    const data = await res.json();
-    if (!res.ok) {
-      setError(data.error || "We couldn't send the code. Check the email and try again.");
-      setLoading(false);
-      return;
-    }
-
-    setStep("otp");
+  async function handleDetails(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    if (await sendCode()) setStep("otp");
     setLoading(false);
   }
 
-  async function handleVerify(e: React.FormEvent) {
-    e.preventDefault();
+  async function checkCode(code: string): Promise<boolean> {
     setError("");
-    setLoading(true);
-
     const res = await fetch("/api/claim/verify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, code: otp }),
-    });
-    const data = await res.json();
-    setLoading(false);
-    if (!res.ok) {
-      setError(data.error || "That code didn't work. Check it and try again.");
-      return;
+      body: JSON.stringify({ email, code }),
+    }).catch(() => null);
+    const data = await res?.json().catch(() => null);
+    if (!res?.ok || !data) {
+      setError(data?.error || "We couldn't check that code. Try again.");
+      return false;
     }
-
     setVerification(data.verification);
     setStep("choose");
+    return true;
   }
 
   async function handleClaim(e: React.FormEvent) {
@@ -77,7 +78,7 @@ export default function ClaimForm({
     const claimRes = await fetch("/api/claim", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tag_id: tagId, claimant_name: name, claimant_email: email, verification, name_public: namePublic }),
+      body: JSON.stringify({ tag_id: tagId, claimant_name: name, claimant_email: email, verification, name_public: namePublic, display_name: displayName }),
     });
 
     const claimData = await claimRes.json();
@@ -85,7 +86,6 @@ export default function ClaimForm({
       setError(claimData.error || "We couldn't submit your claim. Try again in a moment.");
       // The confirmation ran out: start again, with their details still filled in.
       if (claimRes.status === 403) {
-        setOtp("");
         setStep("form");
       }
       setLoading(false);
@@ -98,84 +98,84 @@ export default function ClaimForm({
 
   if (step === "success") {
     return (
-      <div className={`${s.notice} ${s.noticeOk}`} role="status" style={{ marginTop: 20 }}>
-        <CheckCircle2 size={18} aria-hidden />
-        <p>
-          <strong>Your claim is in.</strong> The brand has 24 hours to confirm it, and we&apos;ll email {email} when they do. After that, scanning {productName} will show {namePublic ? "your name" : "that it's privately owned"}.
+      <div role="status">
+        <CheckCircle2 size={26} strokeWidth={1.6} aria-hidden style={{ color: "var(--ok)", marginBottom: 12 }} />
+        <h2 id="claim-heading" ref={heading} tabIndex={-1} className={s.formTitle}>Your claim is in</h2>
+        <p className={s.formLead}>
+          The brand has 24 hours to confirm it. We&apos;ll email <strong className={s.strong}>{email}</strong> when they do.
+        </p>
+        <p className={s.formLead}>
+          After that, {productName} will show as{" "}
+          <strong className={s.strong}>{namePublic ? `owned by ${displayName.trim()}` : "privately owned"}</strong> when it&apos;s scanned.
         </p>
       </div>
     );
   }
 
+  const stepNumber = { form: 1, otp: 2, choose: 3 }[step];
+
   return (
     <div>
+      <div className={s.steps} role="img" aria-label={`Step ${stepNumber} of 3`}>
+        {[1, 2, 3].map((n) => <span key={n} data-done={n <= stepNumber || undefined} />)}
+      </div>
+
       {step === "form" && (
-        <form onSubmit={handleSendOtp} className={s.form}>
-          {error && <ErrorNote>{error}</ErrorNote>}
-          <div>
-            <label htmlFor="claim-name" className={s.label}>Your full legal name</label>
-            <input id="claim-name" className={s.input} type="text" value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} autoComplete="name" aria-describedby="claim-name-hint" />
-            <p id="claim-name-hint" className={s.hint}>This goes on your certificate, so use your real name.</p>
-          </div>
-          <div>
-            <label htmlFor="claim-email" className={s.label}>Email</label>
-            <input id="claim-email" className={s.input} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" inputMode="email" placeholder="you@example.com" />
-          </div>
-          <button type="submit" disabled={loading} className={s.button} style={{ marginTop: 4 }}>
-            {loading && <Loader2 size={16} className={s.spin} aria-hidden />}
-            {loading ? "Sending the code" : "Send me a code"}
-          </button>
-          <p className={s.fine}>
-            By continuing you agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">Terms</a> and{" "}
-            <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>, including recording your approximate location from your IP address.
-          </p>
-        </form>
+        <>
+          <h2 id="claim-heading" className={s.formTitle}>Is this yours?</h2>
+          <p className={s.formLead}>Add yourself to its record as the owner.</p>
+          <form onSubmit={handleDetails} className={s.form}>
+            {error && <ErrorNote>{error}</ErrorNote>}
+            <div>
+              <label htmlFor="claim-name" className={s.label}>Full legal name</label>
+              <input id="claim-name" className={s.input} type="text" value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} autoComplete="name" aria-describedby="claim-name-hint" />
+              <p id="claim-name-hint" className={s.hint}>For your certificate. You choose what the public sees later.</p>
+            </div>
+            <div>
+              <label htmlFor="claim-email" className={s.label}>Email</label>
+              <input id="claim-email" className={s.input} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" inputMode="email" />
+            </div>
+            <button type="submit" disabled={loading} className={s.button} style={{ marginTop: 4 }}>
+              {loading && <Loader2 size={16} className={s.spin} aria-hidden />}
+              {loading ? "Sending your code" : "Email me a code"}
+            </button>
+            <p className={s.fine}>
+              By continuing you agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">Terms</a> and{" "}
+              <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>, including recording your approximate location from your IP address.
+            </p>
+          </form>
+        </>
       )}
 
       {step === "otp" && (
-        <form onSubmit={handleVerify} className={s.form}>
-          <p className={s.formLead} style={{ margin: 0 }}>
-            We sent a 6-digit code to <strong style={{ color: "var(--ink)" }}>{email}</strong>.
+        <>
+          <h2 id="claim-heading" className={s.formTitle}>Check your email</h2>
+          <p className={s.formLead}>
+            Enter the 6-digit code we sent to <strong className={s.strong}>{email}</strong>.
           </p>
-          {error && <ErrorNote>{error}</ErrorNote>}
-          <div>
-            <label htmlFor="claim-code" className={s.label}>Code</label>
-            <input
-              id="claim-code"
-              className={`${s.input} ${s.code}`}
-              type="text"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              pattern="[0-9]{6}"
-              maxLength={6}
-              value={otp}
-              onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
-              required
-              placeholder="000000"
-            />
-          </div>
-          <button type="submit" disabled={loading || otp.length !== 6} className={s.button} style={{ marginTop: 4 }}>
-            {loading && <Loader2 size={16} className={s.spin} aria-hidden />}
-            {loading ? "Checking" : "Confirm it's me"}
-          </button>
-          <button type="button" className={s.textButton} onClick={() => { setStep("form"); setError(""); setOtp(""); }}>
-            Use a different email
-          </button>
-        </form>
+          <CodeStep
+            id="claim-code"
+            error={error}
+            onCheck={checkCode}
+            onResend={sendCode}
+            onBack={() => { setStep("form"); setError(""); }}
+          />
+        </>
       )}
 
       {step === "choose" && (
-        <form onSubmit={handleClaim} className={s.form}>
-          <p className={s.formLead} style={{ margin: 0 }} role="status">
-            You&apos;re confirmed. Choose what people see, then finish your claim.
-          </p>
-          {error && <ErrorNote>{error}</ErrorNote>}
-          <VisibilityChoice name={name} value={namePublic} onChange={setNamePublic} />
-          <button type="submit" disabled={loading} className={s.button} style={{ marginTop: 4 }}>
-            {loading && <Loader2 size={16} className={s.spin} aria-hidden />}
-            {loading ? "Submitting your claim" : "Claim this piece"}
-          </button>
-        </form>
+        <>
+          <h2 id="claim-heading" ref={heading} tabIndex={-1} className={s.formTitle}>What should people see?</h2>
+          <p className={s.formLead}>This shows when anyone scans the piece. You can change it later.</p>
+          <form onSubmit={handleClaim} className={s.form}>
+            {error && <ErrorNote>{error}</ErrorNote>}
+            <VisibilityChoice legalName={name} displayName={displayName} onDisplayName={setEditedName} value={namePublic} onChange={setNamePublic} />
+            <button type="submit" disabled={loading} className={s.button} style={{ marginTop: 4 }}>
+              {loading && <Loader2 size={16} className={s.spin} aria-hidden />}
+              {loading ? "Submitting your claim" : "Claim this piece"}
+            </button>
+          </form>
+        </>
       )}
     </div>
   );

@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { findOwnRecords } from "@/lib/owner-lookup";
 import { checkOtpProof } from "@/lib/otp";
 import { normalizeEmail } from "@/lib/utils";
+import { parseDisplayName } from "@/lib/owner-visibility";
 import { log } from "@/lib/logger";
 
 const admin = createAdminClient();
@@ -11,11 +12,12 @@ const admin = createAdminClient();
 // so someone who sold it and bought it back can't be half hidden.
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
-  const { tag_id, email: rawEmail, verification, name_public } = body as {
+  const { tag_id, email: rawEmail, verification, name_public, display_name } = body as {
     tag_id?: unknown;
     email?: unknown;
     verification?: unknown;
     name_public?: unknown;
+    display_name?: unknown;
   };
 
   if (
@@ -37,9 +39,19 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "We couldn't find you on this piece's record." }, { status: 404 });
   }
 
+  // Going private leaves the display name alone, so it's there if they return.
+  const change: { name_public: boolean; display_name?: string | null } = { name_public };
+  if (name_public) {
+    const displayName = parseDisplayName(display_name, records[0].owner_name);
+    if (displayName === undefined) {
+      return NextResponse.json({ error: "Enter the name you want to show." }, { status: 400 });
+    }
+    change.display_name = displayName;
+  }
+
   const { error } = await admin
     .from("ownership_records")
-    .update({ name_public })
+    .update(change)
     .in("id", records.map((r) => r.id));
   if (error) {
     log.error("visibility", "Update failed", error);

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Loader2, CheckCircle2, ArrowRightLeft, MailWarning } from "lucide-react";
 import s from "@/components/consumer/consumer.module.css";
 import { PRIVATELY_OWNED, type PublicCurrentOwner } from "@/lib/owner-visibility";
+import CodeStep from "@/components/consumer/CodeStep";
 import { ErrorNote } from "./ClaimForm";
 
 const CURRENCIES = ["NGN", "USD", "EUR", "GBP", "GHS", "KES", "ZAR", "AED", "CHF"];
@@ -23,13 +24,11 @@ export default function TransferForm({
   const [recipientEmail, setRecipientEmail] = useState("");
   const [salePrice, setSalePrice] = useState("");
   const [currency, setCurrency] = useState(owner.currency);
-  const [otp, setOtp] = useState("");
   const [verification, setVerification] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [transferId, setTransferId] = useState("");
   const [otpEmailSent, setOtpEmailSent] = useState(false);
-  const [emailError, setEmailError] = useState<string | null>(null);
   const [acceptanceUrl, setAcceptanceUrl] = useState("");
   const [acceptanceEmailSent, setAcceptanceEmailSent] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -57,55 +56,44 @@ export default function TransferForm({
     }
 
     setOtpEmailSent(data.emailSent ?? false);
-    setEmailError(data.emailError ?? null);
     setStep("otp");
     setLoading(false);
   }
 
-  async function handleResendOtp() {
+  async function handleResendOtp(): Promise<boolean> {
     setError("");
-    setLoading(true);
-
     const res = await fetch("/api/transfer/resend-otp", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ tag_id: tagId, owner_email: ownerEmail }),
-    });
-
-    const data = await res.json();
-    if (!res.ok) {
-      setError(data.error || "Failed to resend code");
-      setLoading(false);
-      return;
+    }).catch(() => null);
+    const data = await res?.json().catch(() => null);
+    if (!res?.ok || !data) {
+      setError(data?.error || "We couldn't send a new code. Try again.");
+      return false;
     }
 
     setOtpEmailSent(data.emailSent ?? false);
-    setEmailError(data.emailError ?? null);
-    setLoading(false);
+    return true;
   }
 
   // Step 2 → 3: confirm the code, then collect recipient details.
-  async function handleVerifyOtp(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleVerifyOtp(code: string): Promise<boolean> {
     setError("");
-    setLoading(true);
-
-    const confirmRes = await fetch("/api/transfer/confirm", {
+    const res = await fetch("/api/transfer/confirm", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: ownerEmail, code: otp.trim() }),
-    });
-
-    const confirmData = await confirmRes.json();
-    if (!confirmRes.ok) {
-      setError(confirmData.error || "Failed to verify code");
-      setLoading(false);
-      return;
+      body: JSON.stringify({ email: ownerEmail, code }),
+    }).catch(() => null);
+    const data = await res?.json().catch(() => null);
+    if (!res?.ok || !data) {
+      setError(data?.error || "We couldn't check that code. Try again.");
+      return false;
     }
 
-    setVerification(confirmData.verification ?? "");
+    setVerification(data.verification ?? "");
     setStep("details");
-    setLoading(false);
+    return true;
   }
 
   // Step 3 → success: create the transfer and email the acceptance link.
@@ -225,7 +213,7 @@ export default function TransferForm({
     step === "verify"
       ? "First we confirm you're the owner on the record."
       : step === "otp"
-        ? owner.name
+        ? owner.emailHint
           ? `We sent a 6-digit code to ${ownerEmail}.`
           : `If ${ownerEmail} is the owner's email, a 6-digit code is on its way.`
         : "You're confirmed. Who is the piece going to?";
@@ -246,7 +234,7 @@ export default function TransferForm({
                   <span style={{ fontFamily: "var(--mono)", fontSize: 13 }}>{owner.emailHint}</span>.
                 </>
               ) : (
-                "The owner keeps their details private, so use the email you claimed or received the piece with."
+                "Use the email you claimed or received the piece with."
               )}
             </p>
             <div>
@@ -264,48 +252,23 @@ export default function TransferForm({
         )}
 
         {step === "otp" && (
-          <form onSubmit={handleVerifyOtp} className={s.form}>
+          <>
             {!otpEmailSent && (
-              <div className={`${s.notice} ${s.noticeWait}`}>
+              <div className={`${s.notice} ${s.noticeWait}`} style={{ marginTop: 16 }}>
                 <MailWarning size={17} aria-hidden />
-                <div>
-                  <p>
-                    <strong>The code may not have arrived.</strong> Check your spam folder, or send it again.
-                  </p>
-                  {emailError && (
-                    <p style={{ marginTop: 4, fontFamily: "var(--mono)", fontSize: 11.5, opacity: 0.8, wordBreak: "break-all" }}>{emailError}</p>
-                  )}
-                  <button type="button" className={s.textButton} style={{ padding: "6px 0 0", color: "inherit" }} onClick={handleResendOtp} disabled={loading}>
-                    {loading ? "Sending" : "Send it again"}
-                  </button>
-                </div>
+                <p>
+                  <strong>The code may not have arrived.</strong> Check your spam folder, or send a new one below.
+                </p>
               </div>
             )}
-            {error && <ErrorNote>{error}</ErrorNote>}
-            <div>
-              <label htmlFor="transfer-code" className={s.label}>Code</label>
-              <input
-                id="transfer-code"
-                className={`${s.input} ${s.code}`}
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                pattern="[0-9]{6}"
-                maxLength={6}
-                value={otp}
-                onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
-                required
-                placeholder="000000"
-              />
-            </div>
-            <button type="submit" disabled={loading || otp.length !== 6} className={s.button} style={{ marginTop: 4 }}>
-              {loading && <Loader2 size={16} className={s.spin} aria-hidden />}
-              {loading ? "Checking" : "Confirm it's me"}
-            </button>
-            <button type="button" className={s.textButton} onClick={() => { setStep("verify"); setError(""); setOtp(""); }}>
-              Go back
-            </button>
-          </form>
+            <CodeStep
+              id="transfer-code"
+              error={error}
+              onCheck={handleVerifyOtp}
+              onResend={handleResendOtp}
+              onBack={() => { setStep("verify"); setError(""); }}
+            />
+          </>
         )}
 
         {step === "details" && (

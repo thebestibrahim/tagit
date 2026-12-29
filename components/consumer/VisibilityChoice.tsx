@@ -4,45 +4,70 @@ import { useId } from "react";
 import s from "./consumer.module.css";
 
 /**
- * "Who can see your name?" Two options and a live preview of the scan page's
- * owner line, so the owner sees the result before they commit to it.
+ * What the scan page says about the owner: a name of their choosing, or
+ * nothing. The preview line is exactly what the page will show.
  */
 export default function VisibilityChoice({
-  name,
+  legalName,
+  displayName,
+  onDisplayName,
   value,
   onChange,
 }: {
-  name: string;
+  legalName: string;
+  displayName: string;
+  onDisplayName: (name: string) => void;
   value: boolean;
   onChange: (namePublic: boolean) => void;
 }) {
-  const group = useId();
-  const shownName = name.trim() || "Your name";
-  const options = [
-    { on: false, title: "Keep me private", note: "People see that it's owned, but not by whom." },
-    { on: true, title: "Show my name", note: "Anyone who scans the tag sees your full name." },
-  ];
+  const id = useId();
 
   return (
     <fieldset className={s.choice}>
-      <legend className={s.label}>When someone scans this piece</legend>
+      <legend className={s.srOnly}>What people see when they scan this piece</legend>
       <div className={s.choiceOptions}>
-        {options.map((o) => (
-          <label key={String(o.on)} className={`${s.choiceOption} ${value === o.on ? s.choiceOptionOn : ""}`}>
-            <input type="radio" name={group} checked={value === o.on} onChange={() => onChange(o.on)} />
+        <div className={`${s.choiceCard} ${value ? s.choiceCardOn : ""}`}>
+          <label className={s.choiceOption}>
+            <input type="radio" name={id} checked={value} onChange={() => onChange(true)} />
             <span>
-              <strong>{o.title}</strong>
-              <small>{o.note}</small>
+              <strong>Show my name</strong>
+              <small>Your real name, or any name you like.</small>
             </span>
           </label>
-        ))}
+          {value && (
+            <div className={s.choiceField}>
+              <label htmlFor={`${id}-name`} className={s.label}>Display name</label>
+              <input
+                id={`${id}-name`}
+                className={s.input}
+                type="text"
+                value={displayName}
+                onChange={(e) => onDisplayName(e.target.value)}
+                // Empty isn't an option, so leaving it blank brings their name back.
+                onBlur={() => !displayName.trim() && onDisplayName(legalName)}
+                required
+                maxLength={120}
+                autoComplete="off"
+              />
+            </div>
+          )}
+        </div>
+        <div className={`${s.choiceCard} ${value ? "" : s.choiceCardOn}`}>
+          <label className={s.choiceOption}>
+            <input type="radio" name={id} checked={!value} onChange={() => onChange(false)} />
+            <span>
+              <strong>Keep me private</strong>
+              <small>People see that it&apos;s owned, but not by whom.</small>
+            </span>
+          </label>
+        </div>
       </div>
-      <div className={s.choicePreview} aria-live="polite">
-        <p className={s.ownerLabel}>They&apos;ll see</p>
-        <p className={s.ownerName}>{value ? `Owned by ${shownName}` : "Privately owned"}</p>
+      <div className={s.choicePreview}>
+        <p className={s.ownerLabel}>On the scan page</p>
+        <p className={s.ownerName}>{value ? `Owned by ${displayName.trim() || legalName}` : "Privately owned"}</p>
       </div>
       <p className={s.choiceNote}>
-        Your full name is always on your certificate. The brand, whoever is on the other side of a transfer, and anyone who opens your certificate can see it.
+        Your certificate always uses your legal name{legalName.trim() ? <>, <strong>{legalName.trim()}</strong></> : null}. The brand, the other person in a transfer, and anyone who opens your certificate can see it.
       </p>
     </fieldset>
   );

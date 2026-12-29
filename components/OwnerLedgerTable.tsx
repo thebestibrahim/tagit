@@ -11,6 +11,8 @@ export type OwnerRow = {
   isCurrent: boolean;
   /** False when the owner has hidden their name on the scan page. */
   namePublic: boolean;
+  /** The other name they show there, if any. */
+  displayName: string | null;
   acquiredAt: string | null;
   companyName?: string | null;
 };
@@ -78,9 +80,9 @@ export default function OwnerLedgerTable({
               <p style={{ color: "var(--color-slate)", fontSize: "var(--text-caption)" }}>
                 {row.ownerEmail}
               </p>
-              {!row.namePublic && (
+              {(!row.namePublic || row.displayName) && (
                 <p style={{ color: "var(--color-slate)", fontSize: "var(--text-caption)" }}>
-                  Name hidden on the scan page
+                  {row.namePublic ? `Shown as “${row.displayName}” on the scan page` : "Name hidden on the scan page"}
                 </p>
               )}
             </td>

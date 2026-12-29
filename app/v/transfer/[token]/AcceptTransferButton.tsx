@@ -14,7 +14,10 @@ export default function AcceptTransferButton({
   recipientName: string;
 }) {
   const [name, setName] = useState(recipientName);
-  const [namePublic, setNamePublic] = useState(false);
+  const [namePublic, setNamePublic] = useState(true);
+  // Null until they edit it, so it follows their legal name.
+  const [editedName, setEditedName] = useState<string | null>(null);
+  const displayName = editedName ?? name;
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState("");
@@ -27,7 +30,7 @@ export default function AcceptTransferButton({
     const res = await fetch("/api/transfer/accept", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ acceptance_token: acceptanceToken, legal_name: name, name_public: namePublic }),
+      body: JSON.stringify({ acceptance_token: acceptanceToken, legal_name: name, name_public: namePublic, display_name: displayName }),
     });
 
     const data = await res.json();
@@ -47,7 +50,7 @@ export default function AcceptTransferButton({
         <CheckCircle2 size={18} aria-hidden />
         <p>
           <strong>It&apos;s yours.</strong>{" "}
-          {namePublic ? "Your name shows when the piece is scanned." : "The scan page says it's privately owned."} Your certificate is on its way by email.
+          {namePublic ? `It now shows as owned by ${displayName.trim()}.` : "It now shows as privately owned."} Your certificate is on its way by email.
         </p>
       </div>
     );
@@ -62,11 +65,14 @@ export default function AcceptTransferButton({
         </div>
       )}
       <div>
-        <label htmlFor="legal-name" className={s.label}>Your full legal name</label>
+        <label htmlFor="legal-name" className={s.label}>Full legal name</label>
         <input id="legal-name" className={s.input} type="text" value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} autoComplete="name" aria-describedby="legal-name-hint" />
         <p id="legal-name-hint" className={s.hint}>This goes on your certificate, so check the spelling.</p>
       </div>
-      <VisibilityChoice name={name} value={namePublic} onChange={setNamePublic} />
+      <div>
+        <p className={s.label}>What people see when they scan it</p>
+        <VisibilityChoice legalName={name} displayName={displayName} onDisplayName={setEditedName} value={namePublic} onChange={setNamePublic} />
+      </div>
       <button type="submit" disabled={loading} className={s.button} style={{ marginTop: 4 }}>
         {loading && <Loader2 size={16} className={s.spin} aria-hidden />}
         {loading ? "Adding you to the record" : "Accept the piece"}

@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
   cleanName,
+  OWNER_COLUMNS,
+  parseDisplayName,
   isNamePublic,
   maskEmail,
   publicCurrentOwner,
@@ -13,6 +15,7 @@ const row = (over: Partial<OwnerRecordRow>): OwnerRecordRow => ({
   id: "a",
   owner_name: "Ada Obi",
   owner_email: "ada@example.com",
+  display_name: null,
   acquisition_type: "origin",
   acquired_at: "2026-01-01T00:00:00Z",
   acquired_from_id: null,
@@ -74,5 +77,37 @@ describe("owner visibility", () => {
       row({ id: "new", acquired_at: "2026-06-01T00:00:00Z" }),
     ];
     expect(recordsForEmail(rows, " Ada@Example.com ").map((r) => r.id)).toEqual(["new", "old"]);
+  });
+
+  it("shows a chosen name and gives no hint of the legal one", () => {
+    const r = row({ display_name: "The Collector" });
+    const out = JSON.stringify([publicOwnerEntries([r]), publicCurrentOwner(r)]);
+    expect(out).toContain("The Collector");
+    expect(out).not.toContain("Ada");
+    expect(out).not.toContain("example.com");
+  });
+
+  it("keeps a private owner private even with a display name saved", () => {
+    const r = row({ name_public: false, display_name: "The Collector" });
+    expect(JSON.stringify([publicOwnerEntries([r]), publicCurrentOwner(r)])).not.toContain("Collector");
+  });
+
+  it("requires something readable as a display name", () => {
+    expect(parseDisplayName(" The  Collector ", "Ada Obi")).toBe("The Collector");
+    expect(parseDisplayName("Ada Obi", "Ada Obi")).toBeNull();
+    for (const bad of [undefined, "", "   ", "...", "\u200b\u202e", "x".repeat(121)]) {
+      expect(parseDisplayName(bad, "Ada Obi")).toBeUndefined();
+    }
+  });
+
+  it("hides the name if a query forgot to load the display name", () => {
+    const r = row({ display_name: undefined as unknown as null });
+    const out = JSON.stringify([publicOwnerEntries([r]), publicCurrentOwner(r)]);
+    expect(out).not.toContain("Ada");
+    expect(out).not.toContain("example.com");
+  });
+
+  it("loads every column the page relies on", () => {
+    expect(OWNER_COLUMNS.split(", ").sort()).toEqual(Object.keys(row({})).sort());
   });
 });
