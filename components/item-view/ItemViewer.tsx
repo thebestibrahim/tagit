@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createRenderer, facing, loadPhotos, type Face, type Renderer } from "@/lib/item-view/engine";
-import type { ViewPhotos } from "@/lib/item-view/sides";
+import { createFlatRenderer } from "@/lib/item-view/flat";
+import type { ShownView } from "@/lib/item-view/sides";
 
 const FACE_LABELS: Record<Face, string> = {
   front: "Front",
@@ -14,6 +15,19 @@ const FACE_LABELS: Record<Face, string> = {
 };
 
 const UP = Math.PI / 2;
+/** How far a flat piece tips up or down, and sideways when its back wasn't photographed. */
+const TILT = 0.65;
+
+/** What the reader is looking at, and whether a photo backs it up. */
+function caption(view: ShownView, yaw: number, face: Face): [string, string] {
+  if (view.kind === "solid") {
+    return [FACE_LABELS[face], face === "right" && !view.photos.right ? "Mirrored from the left, not photographed" : "From a photo"];
+  }
+  const { edge } = view.photos;
+  const edges = edge ? "One edge photographed" : "Edges not photographed";
+  if (Math.abs(Math.cos(yaw)) > 0.3) return [Math.cos(yaw) > 0 ? "Front" : "Back", `From a photo. ${edges}.`];
+  return Math.sin(yaw) > 0 ? ["Right edge", edge ? "From a photo" : "Plain, not photographed"] : ["Left edge", "Plain, not photographed"];
+}
 
 /**
  * An item the reader turns by dragging or with the arrow keys. Fills its
@@ -21,16 +35,21 @@ const UP = Math.PI / 2;
  * view was photographed, because on a page about authenticity a mirrored side
  * must never pass for a real one.
  */
-export default function ItemViewer({ photos, name }: { photos: ViewPhotos; name: string }) {
+export default function ItemViewer({ view, name }: { view: ShownView; name: string }) {
   const stage = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
-  const [face, setFace] = useState<Face>("left");
+  const [[title, source], setCaption] = useState<[string, string]>(["", ""]);
+  const [behind, setBehind] = useState(false);
+  const turnOver = useRef<() => void>(() => {});
   const [touched, setTouched] = useState(false);
-  const { front, back, left, right, top, bottom } = photos;
+  // The view is rebuilt on every render of the form, so compare what's in it.
+  const spec = JSON.stringify(view);
 
   useEffect(() => {
     const el = stage.current;
     if (!el) return;
+    const view = JSON.parse(spec) as ShownView;
+    const flat = view.kind === "flat";
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const canvas = document.createElement("canvas");
     canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%";
@@ -40,9 +59,10 @@ export default function ItemViewer({ photos, name }: { photos: ViewPhotos; name:
     let renderer: Renderer | null = null;
     let gone = false;
     let frame = 0;
-    // Opens on the photographed side and eases to a three-quarter view.
-    let [yaw, pitch, spinX, spinY] = [-UP, 0, 0, 0];
-    let target: [number, number] | null = [-0.9, 0.28];
+    // Opens on a photographed side, straight on, and eases to an angle.
+    let [yaw, pitch, spinX, spinY] = [flat ? 0 : -UP, 0, 0, 0];
+    let target: [number, number] | null = flat ? [0.5, 0.1] : [-0.9, 0.28];
+    const [most, tip] = [flat && !view.photos.back ? TILT : Infinity, flat ? TILT : UP];
     let held: { id: number; x: number; y: number } | null = null;
 
     const ask = () => {
@@ -61,14 +81,17 @@ export default function ItemViewer({ photos, name }: { photos: ViewPhotos; name:
         spinX *= 0.94;
         spinY *= 0.9;
       }
-      pitch = Math.max(-UP, Math.min(UP, pitch));
+      yaw = Math.max(-most, Math.min(most, yaw));
+      pitch = Math.max(-tip, Math.min(tip, pitch));
       renderer?.draw(yaw, pitch);
-      setFace(facing(yaw, pitch));
+      const now = caption(view, yaw, facing(yaw, pitch));
+      setCaption((was) => (was[0] === now[0] && was[1] === now[1] ? was : now));
+      setBehind(Math.cos(yaw) < 0);
       if (target || Math.abs(spinX) + Math.abs(spinY) > 0.0005) ask();
     };
 
     const down = (e: PointerEvent) => {
-      if (held) return;
+      if (held || (e.target as Element).closest("button")) return;
       held = { id: e.pointerId, x: e.clientX, y: e.clientY };
       target = null;
       spinX = spinY = 0;
@@ -100,6 +123,13 @@ export default function ItemViewer({ photos, name }: { photos: ViewPhotos; name:
       setTouched(true);
       ask();
     };
+    turnOver.current = () => {
+      const half = Math.round(yaw / Math.PI);
+      target = [(half + 1) * Math.PI + (half % 2 ? 0.3 : -0.3), 0.06];
+      spinX = spinY = 0;
+      setTouched(true);
+      ask();
+    };
     const lost = (e: Event) => {
       e.preventDefault();
       if (!gone) setStatus("failed");
@@ -114,10 +144,13 @@ export default function ItemViewer({ photos, name }: { photos: ViewPhotos; name:
     const resize = new ResizeObserver(ask);
     resize.observe(el);
 
-    loadPhotos({ front, back, left, right, top, bottom })
-      .then((loaded) => {
-        if (gone) return;
-        renderer = createRenderer(canvas, loaded);
+    (view.kind === "flat"
+      ? createFlatRenderer(canvas, view.photos, view.size)
+      : loadPhotos(view.photos).then((loaded) => createRenderer(canvas, loaded))
+    )
+      .then((made) => {
+        if (gone) return made.dispose();
+        renderer = made;
         setStatus("ready");
         ask();
       })
@@ -137,7 +170,7 @@ export default function ItemViewer({ photos, name }: { photos: ViewPhotos; name:
       renderer?.dispose();
       canvas.remove();
     };
-  }, [front, back, left, right, top, bottom]);
+  }, [spec]);
 
   const note: React.CSSProperties = { fontSize: 13, color: "#57544E", margin: 0 };
 
@@ -161,13 +194,22 @@ export default function ItemViewer({ photos, name }: { photos: ViewPhotos; name:
         <>
           <div aria-live="polite" style={{ position: "absolute", left: 14, top: 12, pointerEvents: "none" }}>
             <p style={{ margin: 0, fontFamily: "var(--font-display)", fontSize: 21, lineHeight: 1.15, color: "#15130F" }}>
-              {FACE_LABELS[face]}
+              {title}
             </p>
-            <p style={note}>{face === "right" && !right ? "Mirrored from the left, not photographed" : "From a photo"}</p>
+            <p style={note}>{source}</p>
           </div>
+          {view.kind === "flat" && view.photos.back && (
+            <button
+              type="button"
+              onClick={() => turnOver.current()}
+              style={{ position: "absolute", right: 12, bottom: 10, minHeight: 44, padding: "0 16px", border: "1px solid #CFC7B8", borderRadius: 99, background: "#FFFFFF", color: "#15130F", fontSize: 14, fontWeight: 500, cursor: "pointer" }}
+            >
+              {behind ? "See the front" : "See the back"}
+            </button>
+          )}
           {!touched && (
-            <p style={{ ...note, position: "absolute", bottom: 14, left: 0, right: 0, textAlign: "center", pointerEvents: "none" }}>
-              Drag to turn it
+            <p style={{ ...note, position: "absolute", bottom: 22, left: 14, pointerEvents: "none" }}>
+              {view.kind === "flat" && !view.photos.back ? "Drag to tilt it" : "Drag to turn it"}
             </p>
           )}
         </>

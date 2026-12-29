@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
+import { PHOTO_ACCEPT, preparePhotos } from "@/lib/photo";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -48,9 +49,10 @@ export default function EditProductForm({
     (product.photos ?? []).map((url) => ({ url }))
   );
   const [newPhotos, setNewPhotos] = useState<NewPhoto[]>([]);
+  const [preparing, setPreparing] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const view = useView3D(product.view3d);
+  const view = useView3D(product.view3d, industry);
 
   const industryFields = INDUSTRY_FIELDS[industry] ?? [];
   const grouped = groupFields(industryFields);
@@ -60,15 +62,15 @@ export default function EditProductForm({
     setFields((f) => ({ ...f, [key]: value }));
   }
 
-  function handleFiles(files: FileList | null) {
-    if (!files) return;
-    const newEntries: NewPhoto[] = [];
-    for (const file of Array.from(files)) {
-      if (!file.type.startsWith("image/")) continue;
-      if (totalPhotos + newEntries.length >= 5) break;
-      newEntries.push({ file, preview: URL.createObjectURL(file) });
-    }
-    setNewPhotos((prev) => [...prev, ...newEntries]);
+  async function handleFiles(files: FileList | null) {
+    const picked = Array.from(files ?? []);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    if (picked.length === 0) return;
+    setPreparing(true);
+    const { ready, failed } = await preparePhotos(picked, 5 - totalPhotos);
+    setNewPhotos((prev) => [...prev, ...ready.map((file) => ({ file, preview: URL.createObjectURL(file) }))]);
+    if (failed.length > 0) toast.error(`We couldn't open ${failed.join(", ")}. Try saving it as a JPG first.`);
+    setPreparing(false);
   }
 
   function removeExisting(index: number) {
@@ -237,13 +239,14 @@ export default function EditProductForm({
             </div>
           ))}
           {totalPhotos < 5 && (
-            <button type="button" onClick={() => fileInputRef.current?.click()} style={{ width: "96px", height: "96px", borderRadius: "var(--radius-md)", border: "2px dashed var(--color-stone)", backgroundColor: "var(--color-smoke)", cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "4px" }}>
-              <ImagePlus size={20} style={{ color: "var(--color-mist)" }} />
-              <span style={{ fontSize: "11px", color: "var(--color-mist)" }}>Add photo</span>
+            <button type="button" disabled={preparing}
+              onClick={() => fileInputRef.current?.click()} style={{ width: "96px", height: "96px", borderRadius: "var(--radius-md)", border: "2px dashed var(--color-stone)", backgroundColor: "var(--color-smoke)", cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "4px" }}>
+              {preparing ? <Loader2 size={20} className="animate-spin" style={{ color: "var(--color-mist)" }} /> : <ImagePlus size={20} style={{ color: "var(--color-mist)" }} />}
+              <span style={{ fontSize: "11px", color: "var(--color-mist)" }}>{preparing ? "Preparing" : "Add photo"}</span>
             </button>
           )}
         </div>
-        <input ref={fileInputRef} type="file" accept="image/*" multiple style={{ display: "none" }} onChange={(e) => handleFiles(e.target.files)} />
+        <input ref={fileInputRef} type="file" accept={PHOTO_ACCEPT} multiple style={{ display: "none" }} onChange={(e) => handleFiles(e.target.files)} />
       </div>
 
       {/* 3D view */}
@@ -269,7 +272,7 @@ export default function EditProductForm({
       ))}
 
       <div className="flex items-center gap-3">
-        <button type="submit" disabled={loading} className="flex items-center gap-2 px-6 py-3 rounded-lg font-medium text-body-sm" style={{ backgroundColor: loading ? "var(--color-stone)" : "var(--color-onyx)", color: "var(--color-pearl)", border: "none", cursor: loading ? "not-allowed" : "pointer" }}>
+        <button type="submit" disabled={loading || preparing} className="flex items-center gap-2 px-6 py-3 rounded-lg font-medium text-body-sm" style={{ backgroundColor: loading ? "var(--color-stone)" : "var(--color-onyx)", color: "var(--color-pearl)", border: "none", cursor: loading ? "not-allowed" : "pointer" }}>
           {loading && <Loader2 size={14} className="animate-spin" />}
           {loading ? "Saving…" : "Save changes"}
         </button>

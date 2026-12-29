@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import { LOGO_ACCEPT, prepareLogo } from "@/lib/photo";
 import { toast } from "sonner";
 import {
   Loader2, Save, Smartphone, Upload,
@@ -513,7 +514,7 @@ export default function CustomizationForm({ company, showExhibitions = false }: 
   async function handleLogoUpload(file: File) {
     setLogoUploading(true);
     const fd = new FormData();
-    fd.append("file", file);
+    fd.append("file", await prepareLogo(file).catch(() => file));
     const res = await fetch("/api/company/logo", { method: "POST", body: fd });
     const json = await res.json();
     setLogoUploading(false);
@@ -535,7 +536,7 @@ export default function CustomizationForm({ company, showExhibitions = false }: 
 
   async function saveSignature(file: File) {
     const fd = new FormData();
-    fd.append("file", file);
+    fd.append("file", await prepareLogo(file).catch(() => file));
     const res = await fetch("/api/company/signature", { method: "POST", body: fd });
     const json = await res.json();
     if (!res.ok) { toast.error(json.error ?? "Signature upload failed."); return; }
@@ -758,7 +759,7 @@ export default function CustomizationForm({ company, showExhibitions = false }: 
             <>
               <section className="cz-section">
                 <h2 className="cz-h">Logo</h2>
-                <p className="cz-p">Shown at the top of every scan page and on certificates. A PNG or SVG with a transparent background works best.</p>
+                <p className="cz-p">Shown at the top of every scan page and on certificates. A PNG with a transparent background works best.</p>
                 <div className="flex flex-wrap items-center gap-4 mt-4">
                   {logoPreview ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -769,7 +770,7 @@ export default function CustomizationForm({ company, showExhibitions = false }: 
                     </div>
                   )}
                   <div>
-                    <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; if (f) handleLogoUpload(f); }} />
+                    <input ref={fileInputRef} type="file" accept={LOGO_ACCEPT} style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; if (f) handleLogoUpload(f); }} />
                     <div className="flex items-center gap-2">
                       <button type="button" onClick={() => fileInputRef.current?.click()} disabled={logoUploading} className="ov-btn ov-btn-quiet">
                         {logoUploading ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Upload size={14} aria-hidden />}
@@ -781,7 +782,7 @@ export default function CustomizationForm({ company, showExhibitions = false }: 
                         </button>
                       )}
                     </div>
-                    <p className="cz-note mt-2">PNG, JPG, WebP or SVG, up to 2 MB.</p>
+                    <p className="cz-note mt-2">PNG, JPG, WebP or HEIC.</p>
                   </div>
                 </div>
               </section>

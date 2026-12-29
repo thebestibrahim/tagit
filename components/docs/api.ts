@@ -1,3 +1,4 @@
+import { preparePhoto } from "@/lib/photo";
 import { MAX_FILE_BYTES } from "@/lib/docs/shared";
 
 export class ApiError extends Error {
@@ -22,7 +23,9 @@ export async function api<T = Record<string, unknown>>(path: string, method = "G
   return data as T;
 }
 
-export async function uploadFile(docId: string, file: File): Promise<string> {
+export async function uploadFile(docId: string, picked: File): Promise<string> {
+  // Most browsers can't show an iPhone HEIC photo, so it goes in as a JPG.
+  const file = await preparePhoto(picked, { maxBytes: MAX_FILE_BYTES }).catch(() => picked);
   if (file.size > MAX_FILE_BYTES) throw new ApiError("Files can be up to 25 MB.", 413, {});
   const { url, uploadUrl } = await api<{ url: string; uploadUrl: string }>("/files", "POST", {
     docId,

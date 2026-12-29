@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useEffect } from "react";
+import { LOGO_ACCEPT } from "@/lib/photo";
 import { getStroke } from "perfect-freehand";
 import { Loader2, Upload, RotateCcw, PenLine } from "lucide-react";
 
@@ -367,7 +368,7 @@ export function SignaturePanel({ companyName, preview, onSave, onRemove }: Signa
             <input
               ref={uploadInputRef}
               type="file"
-              accept="image/png,image/jpeg,image/webp"
+              accept={LOGO_ACCEPT}
               style={{ display: "none" }}
               onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFileChange(f); }}
             />
@@ -388,7 +389,7 @@ export function SignaturePanel({ companyName, preview, onSave, onRemove }: Signa
               {isUploading ? "Uploading…" : "Upload signature image"}
             </button>
             <p style={{ fontSize: "var(--text-caption)", color: "var(--color-mist)" }}>
-              A PNG with a transparent background works best, up to 2 MB.
+              A PNG with a transparent background works best. HEIC photos work too.
             </p>
           </div>
         </div>

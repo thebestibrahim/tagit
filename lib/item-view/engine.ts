@@ -1,5 +1,5 @@
 import { VIEW_SIDES, type PerSide, type ViewPhotos } from "./sides";
-import { context2d, makeCanvas } from "./cutout";
+import { context2d, makeCanvas } from "@/lib/photo";
 
 /**
  * Turns five or six cut-out photos into an item that can be rotated.
@@ -283,7 +283,7 @@ export function matchGains(pairs: [number, number, Rgb, Rgb][], count: number): 
   return log.map((g) => g.map((v) => Math.exp(Math.max(-0.14, Math.min(0.14, v)))) as Rgb);
 }
 
-function loadPhoto(url: string): Promise<HTMLCanvasElement> {
+export function loadPhoto(url: string): Promise<HTMLCanvasElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.crossOrigin = "anonymous";

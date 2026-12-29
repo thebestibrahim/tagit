@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useMemo } from "react";
+import { PHOTO_ACCEPT, preparePhotos } from "@/lib/photo";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Loader2, ImagePlus, X, Search } from "lucide-react";
@@ -58,9 +59,10 @@ export default function ProductForm({
   // the same storage URLs; new uploads are appended on submit.
   const [existingPhotos, setExistingPhotos] = useState<string[]>(defaults?.photos ?? []);
   const [images, setImages] = useState<ImageEntry[]>([]);
+  const [preparing, setPreparing] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const view = useView3D(defaults?.view3d);
+  const view = useView3D(defaults?.view3d, industry);
 
   const photoCount = existingPhotos.length + images.length;
 
@@ -78,15 +80,15 @@ export default function ProductForm({
     setFields((f) => ({ ...f, [key]: value }));
   }
 
-  function handleFiles(files: FileList | null) {
-    if (!files) return;
-    const newEntries: ImageEntry[] = [];
-    for (const file of Array.from(files)) {
-      if (!file.type.startsWith("image/")) continue;
-      if (existingPhotos.length + images.length + newEntries.length >= MAX_PHOTOS) break;
-      newEntries.push({ file, preview: URL.createObjectURL(file) });
-    }
-    setImages((prev) => [...prev, ...newEntries]);
+  async function handleFiles(files: FileList | null) {
+    const picked = Array.from(files ?? []);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    if (picked.length === 0) return;
+    setPreparing(true);
+    const { ready, failed } = await preparePhotos(picked, MAX_PHOTOS - photoCount);
+    setImages((prev) => [...prev, ...ready.map((file) => ({ file, preview: URL.createObjectURL(file) }))]);
+    if (failed.length > 0) toast.error(`We couldn't open ${failed.join(", ")}. Try saving it as a JPG first.`);
+    setPreparing(false);
   }
 
   function removeExistingPhoto(index: number) {
@@ -416,6 +418,7 @@ export default function ProductForm({
           {photoCount < MAX_PHOTOS && (
             <button
               type="button"
+              disabled={preparing}
               onClick={() => fileInputRef.current?.click()}
               style={{
                 width: "96px",
@@ -431,8 +434,8 @@ export default function ProductForm({
                 gap: "4px",
               }}
             >
-              <ImagePlus size={20} style={{ color: "var(--color-mist)" }} />
-              <span style={{ fontSize: "11px", color: "var(--color-mist)" }}>Add photo</span>
+              {preparing ? <Loader2 size={20} className="animate-spin" style={{ color: "var(--color-mist)" }} /> : <ImagePlus size={20} style={{ color: "var(--color-mist)" }} />}
+              <span style={{ fontSize: "11px", color: "var(--color-mist)" }}>{preparing ? "Preparing" : "Add photo"}</span>
             </button>
           )}
         </div>
@@ -440,7 +443,7 @@ export default function ProductForm({
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/*"
+          accept={PHOTO_ACCEPT}
           multiple
           style={{ display: "none" }}
           onChange={(e) => handleFiles(e.target.files)}
@@ -477,7 +480,7 @@ export default function ProductForm({
 
       <button
         type="submit"
-        disabled={loading || selectedIds.length === 0}
+        disabled={loading || preparing || selectedIds.length === 0}
         className="flex items-center gap-2 px-6 py-3 rounded-lg font-medium text-body-sm"
         style={{
           backgroundColor: loading || selectedIds.length === 0 ? "var(--color-stone)" : "var(--color-onyx)",

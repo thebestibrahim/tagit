@@ -1,6 +1,6 @@
 import ProductGallery from "@/components/consumer/ProductGallery";
 import { INDUSTRY_FIELDS, resolveField, inferIndustry } from "@/lib/industry-fields";
-import type { ViewPhotos } from "@/lib/item-view/sides";
+import type { ShownView } from "@/lib/item-view/sides";
 import { scanStyles as s, Disclosure, Facts } from "@/components/consumer/scan-chrome";
 
 /**
@@ -37,7 +37,7 @@ export default function PieceSection({
   accent: string;
   template: string;
   /** The photos behind the 3D view, when the brand has turned it on. */
-  view3d?: ViewPhotos | null;
+  view3d?: ShownView | null;
   /** Stands in for the photo gallery (the Customize preview's sample image). */
   media?: React.ReactNode;
 }) {
@@ -61,7 +61,7 @@ export default function PieceSection({
   const stories = filled.filter((f) => f.type === "textarea" && stored[f.key]);
   // A piece with only a 3D view still opens on a photo of it.
   const cutOutOnly = !product.photos?.length && !!view3d;
-  const photos = cutOutOnly ? [view3d.left] : (product.photos ?? []);
+  const photos = cutOutOnly ? [view3d.kind === "flat" ? view3d.photos.front : view3d.photos.left] : (product.photos ?? []);
   const hasPhotos = !!media || photos.length > 0;
   const category = effectiveIndustry ? effectiveIndustry.charAt(0).toUpperCase() + effectiveIndustry.slice(1) : null;
   const price = product.retail_price ? `${product.currency} ${product.retail_price.toLocaleString()}` : null;

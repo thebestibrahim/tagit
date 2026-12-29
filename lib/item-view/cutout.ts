@@ -4,22 +4,10 @@
  * go before the photo is uploaded.
  */
 
+import { context2d, encodePhoto, makeCanvas, openPhoto } from "@/lib/photo";
+
 const MAX_EDGE = 1600;
-const MAX_BYTES = 4 * 1024 * 1024; // the upload route sits behind a 4.5 MB request limit
 export const DEFAULT_STRENGTH = 42;
-
-export function makeCanvas(width: number, height: number) {
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(width));
-  canvas.height = Math.max(1, Math.round(height));
-  return canvas;
-}
-
-export function context2d(canvas: HTMLCanvasElement) {
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) throw new Error("This browser can't edit photos.");
-  return ctx;
-}
 
 /**
  * Clear the background of RGBA pixels in place and return the item's bounds, or
@@ -90,13 +78,8 @@ export function clearBackground(px: Uint8ClampedArray, w: number, h: number, str
 
 /** The item from a photo as a small see-through image, or null if it can't be found. */
 export async function cutOut(photo: Blob, strength = DEFAULT_STRENGTH): Promise<Blob | null> {
-  const bitmap = await createImageBitmap(photo);
-  const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
-  const canvas = makeCanvas(bitmap.width * scale, bitmap.height * scale);
+  const canvas = await openPhoto(photo, MAX_EDGE);
   const ctx = context2d(canvas);
-  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-
   const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
   const box = clearBackground(image.data, canvas.width, canvas.height, strength);
   if (!box) return null;
@@ -104,14 +87,5 @@ export async function cutOut(photo: Blob, strength = DEFAULT_STRENGTH): Promise<
 
   const out = makeCanvas(box.width, box.height);
   context2d(out).drawImage(canvas, -box.left, -box.top);
-  // Browsers that can't write WebP fall back to PNG here, which is also accepted
-  // but much bigger, so it may need to shrink to fit the upload limit.
-  let sized = out;
-  for (;;) {
-    const blob = await new Promise<Blob | null>((resolve) => sized.toBlob(resolve, "image/webp", 0.9));
-    if (!blob || blob.size <= MAX_BYTES) return blob;
-    const smaller = makeCanvas(sized.width * 0.8, sized.height * 0.8);
-    context2d(smaller).drawImage(sized, 0, 0, smaller.width, smaller.height);
-    sized = smaller;
-  }
+  return encodePhoto(out, "image/webp");
 }

@@ -4,7 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import dynamic from "next/dynamic";
 import { Rotate3d } from "lucide-react";
-import type { ViewPhotos } from "@/lib/item-view/sides";
+import type { ShownView } from "@/lib/item-view/sides";
 
 // Fetched only when a buyer asks for it, so a scan stays quick.
 const ItemViewer = dynamic(() => import("@/components/item-view/ItemViewer"), { ssr: false });
@@ -31,7 +31,7 @@ export default function ProductGallery({
   accent = "#0A0A0B",
 }: {
   photos: string[];
-  view3d?: ViewPhotos | null;
+  view3d?: ShownView | null;
   alt: string;
   frame: Frame;
   accent?: string;
@@ -71,7 +71,7 @@ export default function ProductGallery({
             animation: "tg-fade 360ms ease",
           }}
         />
-        {inView && <ItemViewer photos={view3d} name={alt} />}
+        {inView && <ItemViewer view={view3d} name={alt} />}
         {view3d && !turning && (
           <button
             type="button"
@@ -97,7 +97,7 @@ export default function ProductGallery({
             }}
           >
             <Rotate3d size={18} aria-hidden />
-            Turn it around
+            {view3d.kind === "flat" && !view3d.photos.back ? "See it in 3D" : "Turn it around"}
           </button>
         )}
         {multiple && !inView && (

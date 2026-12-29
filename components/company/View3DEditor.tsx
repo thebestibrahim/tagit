@@ -3,15 +3,20 @@
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { ImagePlus, Loader2, X } from "lucide-react";
+import FlatViewEditor, { type FlatSlots } from "@/components/company/FlatViewEditor";
 import { Switch } from "@/components/ui/switch";
 import { cutOut, DEFAULT_STRENGTH } from "@/lib/item-view/cutout";
+import { PHOTO_ACCEPT } from "@/lib/photo";
 import {
+  FLAT_SIDES,
   SIDE_LABELS,
   VIEW_SIDES,
-  missingMessage,
+  incomplete,
   missingSides,
+  type FlatSize,
+  type ShownView,
   type View3D,
-  type ViewPhotos,
+  type ViewKind,
   type ViewSide,
 } from "@/lib/item-view/sides";
 
@@ -28,35 +33,54 @@ const HINTS: Partial<Record<ViewSide, string>> = {
   bottom: "Front at the top",
 };
 
+const SOLID_TIPS = [
+  "Use a plain background and the same lighting for every photo.",
+  "Shoot straight on, from the same distance each time.",
+  "Without a right side photo, buyers see the left side mirrored, with a label saying so. Add it if the two sides differ.",
+];
+const FLAT_TIPS = [
+  "Shoot in even daylight, without flash or your own shadow. We don't change the colours.",
+  "Get all four corners in. Any background works, and a hand in the shot is fine if it doesn't cover the piece.",
+  "What you don't photograph stays plain, and buyers are told so.",
+];
+const KINDS: { kind: ViewKind; title: string; note: string }[] = [
+  { kind: "solid", title: "Solid piece", note: "Shoes, bags, boxes. 5 or 6 photos, and it turns every way." },
+  { kind: "flat", title: "Flat piece", note: "Paintings, prints, framed work. 1 to 3 photos, and it tilts like the real thing." },
+];
+
+/** The photos of a set of slots, as a view the viewer can show. */
+const shown = (kind: ViewKind, slots: Partial<Record<string, { url: string }>>, size: FlatSize) => {
+  const photos = Object.fromEntries(Object.entries(slots).flatMap(([side, slot]) => (slot ? [[side, slot.url]] : [])));
+  return (kind === "flat" ? { kind, photos, size } : { kind, photos }) as ShownView;
+};
+
 /** State for the optional 3D view, shared by the add and edit product forms. */
-export function useView3D(initial: View3D | null | undefined) {
+export function useView3D(initial: View3D | null | undefined, industry: string) {
   const [enabled, setEnabled] = useState(initial?.enabled ?? false);
-  const [slots, setSlots] = useState<Slots>(() =>
-    Object.fromEntries(Object.entries(initial?.photos ?? {}).map(([side, url]) => [side, { url }]))
-  );
+  const [kind, setKind] = useState<ViewKind>(initial?.kind ?? (industry === "arts" ? "flat" : "solid"));
+  const stored = (of: ViewKind) =>
+    Object.fromEntries(Object.entries(initial?.kind === of ? initial.photos : {}).map(([side, url]) => [side, { url }]));
+  const [slots, setSlots] = useState<Slots>(() => stored("solid"));
+  const [flatSlots, setFlatSlots] = useState<FlatSlots>(() => stored("flat"));
+  const [size, setSize] = useState<FlatSize>(initial?.kind === "flat" ? initial.size : {});
 
   /** Upload what's new and return the value to save. Undefined: nothing to store. */
   async function save(): Promise<View3D | undefined> {
-    if (enabled) {
-      const missing = missingSides(slots);
-      if (missing.length > 0) throw new Error(missingMessage(missing));
-    } else if (!initial) {
-      return undefined;
-    }
+    // Switched off, new photos aren't wanted; the stored view is kept as it was.
+    if (!enabled) return initial ? { ...initial, enabled } : undefined;
+    const flat = kind === "flat";
+    const current: Partial<Record<string, { url: string; cut?: Blob }>> = flat ? flatSlots : slots;
+    const problem = incomplete({ kind, photos: current });
+    if (problem) throw new Error(problem);
 
-    const photos: Partial<ViewPhotos> = {};
-    const next: Slots = { ...slots };
+    const photos: Record<string, string> = {};
+    const next = { ...current };
     try {
-      for (const side of VIEW_SIDES) {
-        const slot = slots[side];
+      for (const side of flat ? FLAT_SIDES : VIEW_SIDES) {
+        const slot = current[side];
         if (!slot) continue;
         if (!slot.cut) {
           photos[side] = slot.url;
-          continue;
-        }
-        // Switched off, new photos aren't wanted; the stored ones are kept.
-        if (!enabled) {
-          if (initial?.photos[side]) photos[side] = initial.photos[side];
           continue;
         }
         const form = new FormData();
@@ -69,12 +93,13 @@ export function useView3D(initial: View3D | null | undefined) {
       }
     } finally {
       // Keep finished uploads, so trying again doesn't send them twice.
-      setSlots(next);
+      if (flat) setFlatSlots(next as FlatSlots);
+      else setSlots(next as Slots);
     }
-    return { enabled, photos };
+    return flat ? { enabled, kind: "flat", photos, size } : { enabled, kind: "solid", photos };
   }
 
-  return { enabled, setEnabled, slots, setSlots, save };
+  return { enabled, setEnabled, kind, setKind, slots, setSlots, flatSlots, setFlatSlots, size, setSize, save };
 }
 
 export default function View3DEditor({
@@ -86,7 +111,8 @@ export default function View3DEditor({
   name: string;
   disabled?: boolean;
 }) {
-  const { enabled, setEnabled, slots, setSlots } = view;
+  const { enabled, setEnabled, kind, setKind, slots, setSlots, flatSlots, setFlatSlots, size, setSize } = view;
+  const flat = kind === "flat";
   const [busy, setBusy] = useState<ViewSide | "all" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [strength, setStrength] = useState(DEFAULT_STRENGTH);
@@ -114,6 +140,7 @@ export default function View3DEditor({
       : count === VIEW_SIDES.length
         ? "All 6 photos added. Check the preview from every angle."
         : "Ready to use. Add the right side too, or buyers will see a mirror of the left.";
+  const ready = !incomplete({ kind, photos: flat ? flatSlots : slots });
   const hasNew = VIEW_SIDES.some((side) => slots[side]?.original);
 
   async function add(side: ViewSide, file: File) {
@@ -124,7 +151,7 @@ export default function View3DEditor({
       if (cut) setSlots((prev) => ({ ...prev, [side]: { url: preview(cut), original: file, cut } }));
       else setError(`We couldn't find the item in the ${SIDE_LABELS[side].toLowerCase()} photo. Try a plainer background that contrasts with it.`);
     } catch {
-      setError("That photo couldn't be opened. Use a JPG, PNG or WebP.");
+      setError("That photo couldn't be opened. Use a JPG, PNG, WebP or HEIC.");
     }
     setBusy(null);
   }
@@ -154,7 +181,7 @@ export default function View3DEditor({
             3D view
           </h2>
           <p className="text-body-sm" style={{ color: "var(--color-slate)" }}>
-            Optional. Let buyers turn this piece around on the scan page. It takes 5 photos, or 6 to show every side.
+            Optional. Let buyers move this piece around on the scan page.
           </p>
         </div>
         <Switch
@@ -168,6 +195,33 @@ export default function View3DEditor({
 
       {enabled && (
         <div className="mt-5">
+          <div role="radiogroup" aria-label="Kind of piece" className="mb-5 grid gap-3 sm:grid-cols-2">
+            {KINDS.map((k) => (
+              <label
+                key={k.kind}
+                className="flex cursor-pointer items-start gap-3 p-4"
+                style={{ borderRadius: "var(--radius-md)", border: `1px solid var(${kind === k.kind ? "--color-onyx" : "--color-cream"})` }}
+              >
+                <input
+                  type="radio"
+                  name="view-3d-kind"
+                  checked={kind === k.kind}
+                  disabled={locked}
+                  onChange={() => setKind(k.kind)}
+                  className="mt-1 h-4 w-4 shrink-0 appearance-none rounded-full"
+                  style={{ backgroundColor: "#fff", border: kind === k.kind ? "5px solid var(--color-onyx)" : "1px solid var(--color-slate)" }}
+                />
+                <span>
+                  <span className="block text-body-sm font-medium" style={{ color: "var(--color-charcoal)" }}>{k.title}</span>
+                  <span className="block text-caption" style={{ color: "var(--color-slate)" }}>{k.note}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+
+          {flat && <FlatViewEditor slots={flatSlots} setSlots={setFlatSlots} size={size} setSize={setSize} disabled={disabled} />}
+
+          {!flat && (<>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {VIEW_SIDES.map((side) => {
               const slot = slots[side];
@@ -225,7 +279,7 @@ export default function View3DEditor({
           <input
             ref={picker}
             type="file"
-            accept="image/*"
+            accept={PHOTO_ACCEPT}
             aria-label="3D view photo"
             style={{ display: "none" }}
             onChange={(e) => {
@@ -238,20 +292,21 @@ export default function View3DEditor({
           <p role="status" className="mt-4 text-body-sm" style={{ color: error ? "var(--color-alert)" : "var(--color-slate)" }}>
             {error ?? statusText}
           </p>
+          </>)}
 
-          {missing.length === 0 && (
+          {ready && (
             <div
               className="relative mt-4 overflow-hidden"
               style={{ height: 320, borderRadius: "var(--radius-lg)", border: "1px solid var(--color-cream)" }}
             >
               <ItemViewer
-                photos={Object.fromEntries(VIEW_SIDES.flatMap((side) => (slots[side] ? [[side, slots[side].url]] : []))) as ViewPhotos}
+                view={shown(kind, flat ? flatSlots : slots, size)}
                 name={name || "this piece"}
               />
             </div>
           )}
 
-          {hasNew && (
+          {!flat && hasNew && (
             <label className="mt-4 block text-body-sm" style={{ color: "var(--color-graphite)" }}>
               Background removal. Raise it if background is left around the piece, lower it if parts of the piece are missing.
               <input
@@ -272,9 +327,7 @@ export default function View3DEditor({
           )}
 
           <ul className="mt-4 list-disc space-y-1 pl-5 text-body-sm" style={{ color: "var(--color-slate)" }}>
-            <li>Use a plain background and the same lighting for every photo.</li>
-            <li>Shoot straight on, from the same distance each time.</li>
-            <li>Without a right side photo, buyers see the left side mirrored, with a label saying so. Add it if the two sides differ.</li>
+            {(flat ? FLAT_TIPS : SOLID_TIPS).map((tip) => <li key={tip}>{tip}</li>)}
           </ul>
         </div>
       )}

@@ -2,6 +2,7 @@
 "use client";
 
 import { useState, useRef } from "react";
+import { LOGO_ACCEPT, prepareLogo } from "@/lib/photo";
 import { toast } from "sonner";
 import { Loader2, Upload, Eye, EyeOff, Check } from "lucide-react";
 import { Label } from "@/components/ui/label";
@@ -71,7 +72,7 @@ export default function SettingsForm({
     // to the `logos` bucket and persists companies.logo_url. A direct browser
     // upload to `product-images` is rejected by that bucket's owner-scoped RLS.
     const fd = new FormData();
-    fd.append("file", file);
+    fd.append("file", await prepareLogo(file).catch(() => file));
     const res = await fetch("/api/company/logo", { method: "POST", body: fd });
     const json = await res.json().catch(() => ({}));
     setUploadingLogo(false);
@@ -176,12 +177,12 @@ export default function SettingsForm({
                 {uploadingLogo ? "Uploading" : logo ? "Replace logo" : "Upload logo"}
               </button>
               <p className="mt-1.5 text-caption" style={{ color: "var(--app-body)" }}>
-                PNG, JPG or WebP, up to 2 MB. The same logo is used in Customization.
+                PNG, JPG, WebP or HEIC. The same logo is used in Customization.
               </p>
               <input
                 ref={fileRef}
                 type="file"
-                accept="image/png,image/jpeg,image/webp"
+                accept={LOGO_ACCEPT}
                 style={{ display: "none" }}
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) handleLogoUpload(f); }}
               />
