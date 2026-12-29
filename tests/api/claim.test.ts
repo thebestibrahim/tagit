@@ -1,15 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { makeRequest } from "../setup";
 
-const mockOtpSelect = vi.fn();
-const mockOtpUpdate = vi.fn();
+const mockCheckOtpProof = vi.fn();
 const mockTagSelect = vi.fn();
 const mockOwnerSelect = vi.fn();
 const mockClaimsSelect = vi.fn();
 const mockClaimInsert = vi.fn();
 const mockTagsProductSelect = vi.fn();
 const mockCompanySelect = vi.fn();
-const mockCompare = vi.fn();
 const mockSendClaimNotificationEmail = vi.fn(() => Promise.resolve());
 const mockGetSiblingTagIds = vi.fn();
 const mockReleaseExpiredClaims = vi.fn(() => Promise.resolve());
@@ -17,26 +15,6 @@ const mockReleaseExpiredClaims = vi.fn(() => Promise.resolve());
 vi.mock("@supabase/supabase-js", () => ({
   createClient: vi.fn(() => ({
     from: vi.fn((table: string) => {
-      if (table === "otp_codes") {
-        return {
-          select: vi.fn(() => ({
-            eq: vi.fn(() => ({
-              eq: vi.fn(() => ({
-                eq: vi.fn(() => ({
-                  gt: vi.fn(() => ({
-                    order: vi.fn(() => ({
-                      limit: vi.fn(() => Promise.resolve(mockOtpSelect())),
-                    })),
-                  })),
-                })),
-              })),
-            })),
-          })),
-          update: vi.fn(() => ({
-            eq: vi.fn(() => Promise.resolve(mockOtpUpdate())),
-          })),
-        };
-      }
       if (table === "tags") {
         return {
           select: vi.fn((cols: string) => {
@@ -96,7 +74,7 @@ vi.mock("@supabase/supabase-js", () => ({
   })),
 }));
 
-vi.mock("bcryptjs", () => ({ compare: mockCompare }));
+vi.mock("@/lib/otp", () => ({ checkOtpProof: mockCheckOtpProof }));
 
 vi.mock("@/lib/email", () => ({
   sendClaimNotificationEmail: mockSendClaimNotificationEmail,
@@ -126,18 +104,13 @@ const validBody = {
   tag_id: "tag-uuid",
   claimant_name: "Amara Okafor",
   claimant_email: "amara@example.com",
-  otp_code: "123456",
+  verification: "otp-1",
 };
 
 describe("POST /api/claim", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockOtpSelect.mockReturnValue({
-      data: [{ id: "otp-1", code_hash: "hashed", attempts: 0 }],
-      error: null,
-    });
-    mockOtpUpdate.mockReturnValue({ error: null });
-    mockCompare.mockResolvedValue(true);
+    mockCheckOtpProof.mockResolvedValue(true);
     mockTagSelect.mockReturnValue({
       data: { id: "tag-uuid", status: "live", company_id: "company-uuid", short_id: "ABC123", product_id: "product-uuid" },
       error: null,
@@ -155,24 +128,10 @@ describe("POST /api/claim", () => {
     expect(res.status).toBe(400);
   });
 
-  it("returns 400 when no valid OTP is found", async () => {
-    mockOtpSelect.mockReturnValue({ data: [], error: null });
+  it("returns 403 and does not create a claim without proof of the email", async () => {
+    mockCheckOtpProof.mockResolvedValue(false);
     const res = await POST(makeRequest(validBody));
-    expect(res.status).toBe(400);
-  });
-
-  it("returns 400 and does not create a claim after too many OTP attempts", async () => {
-    mockOtpSelect.mockReturnValue({ data: [{ id: "otp-1", code_hash: "hashed", attempts: 5 }], error: null });
-    const res = await POST(makeRequest(validBody));
-    expect(res.status).toBe(400);
-    expect(mockClaimInsert).not.toHaveBeenCalled();
-  });
-
-  it("returns 400 and increments attempts when the OTP code is incorrect", async () => {
-    mockCompare.mockResolvedValue(false);
-    const res = await POST(makeRequest(validBody));
-    expect(res.status).toBe(400);
-    expect(mockOtpUpdate).toHaveBeenCalled();
+    expect(res.status).toBe(403);
     expect(mockClaimInsert).not.toHaveBeenCalled();
   });
 
