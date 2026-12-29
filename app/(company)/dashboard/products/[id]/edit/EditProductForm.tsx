@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import { PHOTO_ACCEPT, preparePhotos } from "@/lib/photo";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Loader2, ImagePlus, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PhoneButton, PhoneDialog, usePhonePhotos } from "@/components/company/PhonePhotos";
 import View3DEditor, { useView3D } from "@/components/company/View3DEditor";
 import { INDUSTRY_FIELDS, groupFields } from "@/lib/industry-fields";
 import type { FieldDef } from "@/lib/industry-fields";
@@ -61,6 +62,16 @@ export default function EditProductForm({
   function setField(key: string, value: string) {
     setFields((f) => ({ ...f, [key]: value }));
   }
+
+  const phone = usePhonePhotos({ name, room: Math.max(0, 5 - totalPhotos), view: view.forPhone });
+  const { register } = phone;
+  useEffect(() =>
+    register("gallery", (_, file) => {
+      if (totalPhotos >= 5) return false;
+      setNewPhotos((prev) => [...prev, { file, preview: URL.createObjectURL(file) }]);
+      return true;
+    })
+  );
 
   async function handleFiles(files: FileList | null) {
     const picked = Array.from(files ?? []);
@@ -171,6 +182,7 @@ export default function EditProductForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-8">
+      <PhoneDialog phone={phone} />
       {/* Basics */}
       <div className="card-raised rounded-xl p-6">
         <h2 className="text-body font-semibold mb-4" style={{ color: "var(--color-charcoal)" }}>Product basics</h2>
@@ -218,8 +230,13 @@ export default function EditProductForm({
 
       {/* Photos */}
       <div className="card-raised rounded-xl p-6">
-        <h2 className="text-body font-semibold mb-1" style={{ color: "var(--color-charcoal)" }}>Product photos</h2>
-        <p className="text-body-sm mb-4" style={{ color: "var(--color-slate)" }}>Up to 5 images. First image shown on the scan page.</p>
+        <div className="mb-4 flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-body font-semibold mb-1" style={{ color: "var(--color-charcoal)" }}>Product photos</h2>
+            <p className="text-body-sm" style={{ color: "var(--color-slate)" }}>Up to 5 images. First image shown on the scan page.</p>
+          </div>
+          <PhoneButton phone={phone} disabled={loading} />
+        </div>
         <div className="flex flex-wrap gap-3">
           {existing.filter((p) => !p.toDelete).map((img, i) => (
             <div key={i} style={{ position: "relative", width: "96px", height: "96px", borderRadius: "var(--radius-md)", overflow: "hidden", border: "1px solid var(--color-cream)" }}>
@@ -250,7 +267,7 @@ export default function EditProductForm({
       </div>
 
       {/* 3D view */}
-      <View3DEditor view={view} name={name} disabled={loading} />
+      <View3DEditor view={view} name={name} phone={phone} disabled={loading} />
 
       {/* Industry fields */}
       {Object.entries(grouped).map(([groupName, groupFields]) => (
@@ -272,7 +289,7 @@ export default function EditProductForm({
       ))}
 
       <div className="flex items-center gap-3">
-        <button type="submit" disabled={loading || preparing} className="flex items-center gap-2 px-6 py-3 rounded-lg font-medium text-body-sm" style={{ backgroundColor: loading ? "var(--color-stone)" : "var(--color-onyx)", color: "var(--color-pearl)", border: "none", cursor: loading ? "not-allowed" : "pointer" }}>
+        <button type="submit" disabled={loading || preparing || phone.arriving} className="flex items-center gap-2 px-6 py-3 rounded-lg font-medium text-body-sm" style={{ backgroundColor: loading ? "var(--color-stone)" : "var(--color-onyx)", color: "var(--color-pearl)", border: "none", cursor: loading ? "not-allowed" : "pointer" }}>
           {loading && <Loader2 size={14} className="animate-spin" />}
           {loading ? "Saving…" : "Save changes"}
         </button>

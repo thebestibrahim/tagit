@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { ImagePlus, Loader2, X } from "lucide-react";
 import FlatViewEditor, { type FlatSlots } from "@/components/company/FlatViewEditor";
+import { PhoneButton, type PhonePhotos } from "@/components/company/PhonePhotos";
 import { Switch } from "@/components/ui/switch";
 import { cutOut, DEFAULT_STRENGTH } from "@/lib/item-view/cutout";
 import { PHOTO_ACCEPT } from "@/lib/photo";
@@ -99,15 +100,20 @@ export function useView3D(initial: View3D | null | undefined, industry: string) 
     return flat ? { enabled, kind: "flat", photos, size } : { enabled, kind: "solid", photos };
   }
 
-  return { enabled, setEnabled, kind, setKind, slots, setSlots, flatSlots, setFlatSlots, size, setSize, save };
+  /** The sides that have a photo, or null while the view is off. For the phone. */
+  const forPhone = enabled ? { kind, filled: Object.entries(kind === "flat" ? flatSlots : slots).flatMap(([side, slot]) => (slot ? [side] : [])) } : null;
+
+  return { forPhone, enabled, setEnabled, kind, setKind, slots, setSlots, flatSlots, setFlatSlots, size, setSize, save };
 }
 
 export default function View3DEditor({
   view,
   name,
+  phone,
   disabled = false,
 }: {
   view: ReturnType<typeof useView3D>;
+  phone: PhonePhotos;
   name: string;
   disabled?: boolean;
 }) {
@@ -146,15 +152,21 @@ export default function View3DEditor({
   async function add(side: ViewSide, file: File) {
     setBusy(side);
     setError(null);
+    let placed = false;
     try {
       const cut = await cutOut(file, strength);
+      placed = !!cut;
       if (cut) setSlots((prev) => ({ ...prev, [side]: { url: preview(cut), original: file, cut } }));
       else setError(`We couldn't find the item in the ${SIDE_LABELS[side].toLowerCase()} photo. Try a plainer background that contrasts with it.`);
     } catch {
       setError("That photo couldn't be opened. Use a JPG, PNG, WebP or HEIC.");
     }
     setBusy(null);
+    return placed;
   }
+
+  const { register } = phone;
+  useEffect(() => (enabled && !flat ? register("solid", (side, file) => add(side as ViewSide, file)) : undefined));
 
   async function recut(value: number) {
     setBusy("all");
@@ -195,6 +207,7 @@ export default function View3DEditor({
 
       {enabled && (
         <div className="mt-5">
+          <div className="mb-4"><PhoneButton phone={phone} disabled={disabled} /></div>
           <div role="radiogroup" aria-label="Kind of piece" className="mb-5 grid gap-3 sm:grid-cols-2">
             {KINDS.map((k) => (
               <label
@@ -219,7 +232,7 @@ export default function View3DEditor({
             ))}
           </div>
 
-          {flat && <FlatViewEditor slots={flatSlots} setSlots={setFlatSlots} size={size} setSize={setSize} disabled={disabled} />}
+          {flat && <FlatViewEditor slots={flatSlots} setSlots={setFlatSlots} size={size} setSize={setSize} phone={phone} disabled={disabled} />}
 
           {!flat && (<>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">

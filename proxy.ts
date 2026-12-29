@@ -122,6 +122,6 @@ export const config = {
   matcher: [
     "/admin/:path*",
     "/dashboard/:path*",
-    "/((?!_next/static|_next/image|favicon.ico|v/|auth/|api/).*)",
+    "/((?!_next/static|_next/image|favicon.ico|v/|snap/|auth/|api/).*)",
   ],
 };

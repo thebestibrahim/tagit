@@ -886,6 +886,82 @@ export type Database = {
           },
         ]
       }
+      photo_handoff_items: {
+        Row: {
+          created_at: string
+          handoff_id: string
+          id: string
+          path: string
+          status: string
+          target: string
+        }
+        Insert: {
+          created_at?: string
+          handoff_id: string
+          id?: string
+          path: string
+          status?: string
+          target: string
+        }
+        Update: {
+          created_at?: string
+          handoff_id?: string
+          id?: string
+          path?: string
+          status?: string
+          target?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "photo_handoff_items_handoff_id_fkey"
+            columns: ["handoff_id"]
+            isOneToOne: false
+            referencedRelation: "photo_handoffs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      photo_handoffs: {
+        Row: {
+          company_id: string
+          created_at: string
+          expires_at: string
+          id: string
+          laptop_seen_at: string
+          phone_seen_at: string | null
+          token_hash: string
+          wanted: Json
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          expires_at: string
+          id?: string
+          laptop_seen_at?: string
+          phone_seen_at?: string | null
+          token_hash: string
+          wanted: Json
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          laptop_seen_at?: string
+          phone_seen_at?: string | null
+          token_hash?: string
+          wanted?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "photo_handoffs_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       products: {
         Row: {
           ai_persona_config: Json | null
