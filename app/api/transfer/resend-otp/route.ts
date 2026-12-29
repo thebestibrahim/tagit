@@ -6,6 +6,7 @@ import { hash } from "bcryptjs";
 import { log } from "@/lib/logger";
 import { getSiblingTagIds } from "@/lib/tags";
 import { normalizeEmail } from "@/lib/utils";
+import { hidesLegalName } from "@/lib/owner-visibility";
 import { issueOtp } from "@/lib/otp";
 import { rateLimitAsync } from "@/lib/rate-limit";
 
@@ -37,19 +38,19 @@ export async function POST(request: Request) {
   const siblingIds = await getSiblingTagIds(admin, tag);
   const { data: ownerData } = await admin
     .from("ownership_records")
-    .select("owner_email, name_public")
+    .select("owner_email, name_public, display_name")
     .in("tag_id", siblingIds)
     .eq("is_current", true)
     .single();
 
-  const ownerRecord = ownerData as { owner_email: string; name_public: boolean } | null;
+  const ownerRecord = ownerData as { owner_email: string; name_public: boolean; display_name: string | null } | null;
   if (!ownerRecord) {
     return NextResponse.json({ error: "No ownership record found" }, { status: 404 });
   }
 
-  // A private owner's email can't be probed: a wrong guess gets the same answer
+  // If their legal name is hidden, their email can't be probed: a wrong guess gets the same answer
   // as a right one, at the same speed. Only the real address is sent a code.
-  if (ownerRecord.name_public === false) {
+  if (hidesLegalName(ownerRecord)) {
     if (!(await rateLimitAsync(`transfer-code:${tag.id}:${owner_email}`, 5, 15 * 60 * 1000))) {
       return NextResponse.json({ error: "Too many requests. Try again in 15 minutes." }, { status: 429 });
     }

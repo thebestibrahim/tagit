@@ -15,7 +15,7 @@ export async function findOwnRecords(admin: AdminClient, tagId: string, email: s
   const siblingIds = await getSiblingTagIds(admin, tag as { id: string; product_id: string | null });
   const { data } = await admin
     .from("ownership_records")
-    .select("id, owner_name, owner_email, acquired_at, name_public")
+    .select("id, owner_name, owner_email, acquired_at, name_public, display_name")
     .in("tag_id", siblingIds);
   return recordsForEmail(
     (data ?? []) as {
@@ -24,6 +24,7 @@ export async function findOwnRecords(admin: AdminClient, tagId: string, email: s
       owner_email: string;
       acquired_at: string | null;
       name_public: boolean;
+      display_name: string | null;
     }[],
     email
   );

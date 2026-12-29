@@ -22,5 +22,10 @@ export async function POST(request: Request) {
   const [latest] = await findOwnRecords(admin, tag_id, email);
   if (!latest) return NextResponse.json({ error: BAD_CODE }, { status: 400 });
 
-  return NextResponse.json({ verification, name: latest.owner_name, name_public: latest.name_public });
+  return NextResponse.json({
+    verification,
+    name: latest.owner_name,
+    display_name: latest.display_name || latest.owner_name,
+    name_public: latest.name_public,
+  });
 }

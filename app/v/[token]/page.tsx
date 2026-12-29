@@ -24,6 +24,7 @@ import {
 } from "@/components/consumer/scan-chrome";
 import { publicView } from "@/lib/item-view/sides";
 import {
+  OWNER_COLUMNS,
   publicCurrentOwner,
   publicOwnerEntries,
   type OwnerRecordRow,
@@ -160,7 +161,7 @@ export default async function ScanPage({
     // Ownership chain resolves across the whole product group, not one tag.
     admin
       .from("ownership_records")
-      .select("id, owner_name, owner_email, acquisition_type, acquired_at, acquired_from_id, sale_price, currency, is_current, name_public")
+      .select(OWNER_COLUMNS)
       .in("tag_id", siblingIds)
       .order("acquired_at", { ascending: true }),
     // Pending transfer is derived from an awaiting_acceptance row on any sibling
@@ -295,8 +296,6 @@ export default async function ScanPage({
               currentOwner={currentOwner}
               activeTransferId={activeTransferId}
               hasPendingClaim={hasPendingClaim}
-              accent={accent}
-              primary={primary}
             />
 
             {ownerEntries.length > 0 && <VisibilityManager tagId={tag.id} />}
@@ -348,8 +347,6 @@ function ActionSection({
   currentOwner,
   activeTransferId,
   hasPendingClaim,
-  accent,
-  primary,
 }: {
   tag: { id: string; status: string; short_id: string };
   product: { name: string };
@@ -357,20 +354,14 @@ function ActionSection({
   currentOwner: PublicCurrentOwner | null;
   activeTransferId: string | null;
   hasPendingClaim: boolean;
-  accent: string;
-  primary: string;
 }) {
   // A `live` tag is claimable, unless a first-ownership claim is already
-  // pending its 24h auto-confirm, in which case we say so.
+  // waiting for the brand to approve it, in which case we say so.
   if (tag.status === "live" && !hasPendingClaim) {
     return (
       <section className={s.section} aria-labelledby="claim-heading">
         <div className={`${s.panel} ${s.panelPad}`}>
-          <h2 id="claim-heading" className={s.formTitle}>Is this yours?</h2>
-          <p className={s.formLead}>
-            If you bought this piece, add yourself to its record as the owner. We&apos;ll email you a code to confirm it&apos;s you.
-          </p>
-          <ClaimForm tagId={tag.id} productName={product.name} accent={accent} primary={primary} />
+          <ClaimForm tagId={tag.id} productName={product.name} />
         </div>
       </section>
     );
@@ -382,7 +373,7 @@ function ActionSection({
         <div className={`${s.notice} ${s.noticeWait}`} role="status">
           <Clock size={17} aria-hidden />
           <p>
-            <strong>A claim on this piece is waiting.</strong> It confirms automatically within 24 hours unless {maker} flags it.
+            <strong>A claim on this piece is waiting.</strong> {maker} has 24 hours to confirm it.
           </p>
         </div>
       </section>

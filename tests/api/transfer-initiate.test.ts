@@ -62,6 +62,12 @@ vi.mock("@/lib/email", () => ({
   sendOtpEmail: vi.fn(() => Promise.resolve()),
 }));
 
+const background: Promise<unknown>[] = [];
+vi.mock("next/server", async (original) => ({
+  ...(await original<typeof import("next/server")>()),
+  after: (fn: () => Promise<unknown>) => background.push(fn()),
+}));
+
 const { POST } = await import("@/app/api/transfer/initiate/route");
 
 // New flow: /initiate only verifies the owner and emails a code. Recipient
@@ -78,7 +84,7 @@ describe("POST /api/transfer/initiate", () => {
     mockOtpInsert.mockReturnValue({ error: null });
     mockTagQuery.mockReturnValue({ data: { id: "tag-uuid", status: "owned" }, error: null });
     mockOwnerQuery.mockReturnValue({
-      data: { id: "owner-record-uuid", owner_email: "owner@example.com" },
+      data: { id: "owner-record-uuid", owner_email: "owner@example.com", name_public: true, display_name: null },
       error: null,
     });
   });
@@ -114,7 +120,7 @@ describe("POST /api/transfer/initiate", () => {
 
   it("returns 403 when email does not match owner", async () => {
     mockOwnerQuery.mockReturnValue({
-      data: { id: "owner-record-uuid", owner_email: "different@example.com" },
+      data: { id: "owner-record-uuid", owner_email: "different@example.com", name_public: true, display_name: null },
       error: null,
     });
     const res = await POST(makeRequest(validBody));
@@ -123,7 +129,7 @@ describe("POST /api/transfer/initiate", () => {
 
   it("matches owner email case-insensitively", async () => {
     mockOwnerQuery.mockReturnValue({
-      data: { id: "owner-record-uuid", owner_email: "OWNER@EXAMPLE.COM" },
+      data: { id: "owner-record-uuid", owner_email: "OWNER@EXAMPLE.COM", name_public: true, display_name: null },
       error: null,
     });
     const res = await POST(makeRequest(validBody));
@@ -138,5 +144,20 @@ describe("POST /api/transfer/initiate", () => {
     expect(body.emailSent).toBe(true);
     // No transfer_request exists until /finalize.
     expect(body.transfer_id).toBeUndefined();
+  });
+
+  it.each([
+    ["private", { name_public: false, display_name: null }],
+    ["using a display name", { name_public: true, display_name: "The Collector" }],
+  ])("doesn't confirm a guessed email when the owner is %s", async (_n, shown) => {
+    mockOwnerQuery.mockReturnValue({ data: { id: "o", owner_email: "owner@example.com", ...shown }, error: null });
+    const right = await POST(makeRequest(validBody));
+    await Promise.all(background);
+    expect(mockOtpInsert).toHaveBeenCalledTimes(1);
+    const wrong = await POST(makeRequest({ ...validBody, owner_email: "guess@example.com" }));
+    await Promise.all(background);
+    expect(mockOtpInsert).toHaveBeenCalledTimes(1);
+    expect(wrong.status).toBe(right.status);
+    expect(await wrong.json()).toEqual(await right.json());
   });
 });

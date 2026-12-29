@@ -10,7 +10,7 @@ export type OtpPurpose = "claim" | "transfer" | "visibility";
  * One message for every way a code can fail. Separate ones ("no code found",
  * "incorrect code") tell a stranger whether an email is on a private record.
  */
-export const BAD_CODE = "That code isn't right, or it has expired. Check it, or go back and get a new one.";
+export const BAD_CODE = "That code isn't right, or it has expired. Check it, or send a new one.";
 
 /** Replace any unused code for this email and purpose, and email a new one. */
 export async function issueOtp(admin: AdminClient, email: string, purpose: OtpPurpose): Promise<void> {

@@ -11,10 +11,16 @@ export const PRIVATE_OWNER = "Private owner";
 export const PRIVATELY_OWNED = "Privately owned";
 export const MAX_NAME_LENGTH = 120;
 
+/** Every column the public shapes need. Keep in step with OwnerRecordRow. */
+export const OWNER_COLUMNS =
+  "id, owner_name, owner_email, display_name, acquisition_type, acquired_at, acquired_from_id, sale_price, currency, is_current, name_public";
+
 export type OwnerRecordRow = {
   id: string;
   owner_name: string;
   owner_email: string;
+  /** The name they chose to show. Null means owner_name. */
+  display_name: string | null;
   acquisition_type: string;
   acquired_at: string;
   acquired_from_id: string | null;
@@ -37,7 +43,7 @@ export type PublicOwnerEntry = {
 export type PublicCurrentOwner = {
   /** Null when the owner is private. */
   name: string | null;
-  /** A masked address the owner would recognise. Null when private. */
+  /** A masked address the owner would recognise. Null unless their legal name shows. */
   emailHint: string | null;
   currency: string;
 };
@@ -45,6 +51,25 @@ export type PublicCurrentOwner = {
 /** Only an explicit true makes a name public. */
 export function isNamePublic(value: unknown): boolean {
   return value === true;
+}
+
+/**
+ * The name to show, from what an owner typed. Undefined when it has nothing
+ * readable in it; null when it's just their legal name.
+ */
+export function parseDisplayName(value: unknown, legalName: string): string | null | undefined {
+  // Invisible and direction-changing characters can fake or blank out a name.
+  const name = cleanName(typeof value === "string" ? value.replace(/\p{C}/gu, "") : value);
+  if (!name || !/[\p{L}\p{N}]/u.test(name)) return undefined;
+  return name === legalName ? null : name;
+}
+
+/**
+ * True when the page doesn't show their legal name, whether they're private or
+ * go by another name. Nothing public may then hint at who they really are.
+ */
+export function hidesLegalName(r: { name_public: boolean; display_name: string | null }): boolean {
+  return !isNamePublic(r.name_public) || r.display_name !== null;
 }
 
 /** Trimmed, single-spaced name, or null when it's empty or too long. */
@@ -61,6 +86,16 @@ export function maskEmail(email: string): string | null {
   return `${local.slice(0, local.length > 2 ? 2 : 1)}****@${domain}`;
 }
 
+/**
+ * The name the page may show, or null for a private owner. If a query forgot
+ * display_name we can't tell whether they use another name, so show nothing
+ * rather than risk their legal one.
+ */
+function shownName(r: OwnerRecordRow): string | null {
+  if (!isNamePublic(r.name_public) || r.display_name === undefined) return null;
+  return r.display_name || r.owner_name;
+}
+
 export function publicOwnerEntries(records: OwnerRecordRow[]): PublicOwnerEntry[] {
   const byId = new Map(records.map((r) => [r.id, r]));
   return records.map((r) => {
@@ -68,7 +103,7 @@ export function publicOwnerEntries(records: OwnerRecordRow[]): PublicOwnerEntry[
     const priceIsPublic = isNamePublic(r.name_public) && (!r.acquired_from_id || isNamePublic(seller?.name_public));
     return {
       id: r.id,
-      name: isNamePublic(r.name_public) ? r.owner_name : PRIVATE_OWNER,
+      name: shownName(r) ?? PRIVATE_OWNER,
       current: r.is_current,
       acquisitionType: r.acquisition_type,
       acquiredAt: r.acquired_at,
@@ -78,10 +113,9 @@ export function publicOwnerEntries(records: OwnerRecordRow[]): PublicOwnerEntry[
 }
 
 export function publicCurrentOwner(record: OwnerRecordRow): PublicCurrentOwner {
-  const shown = isNamePublic(record.name_public);
   return {
-    name: shown ? record.owner_name : null,
-    emailHint: shown ? maskEmail(record.owner_email) : null,
+    name: shownName(record),
+    emailHint: hidesLegalName(record) ? null : maskEmail(record.owner_email),
     currency: record.currency || "NGN",
   };
 }

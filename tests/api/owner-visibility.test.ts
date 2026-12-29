@@ -31,7 +31,7 @@ const code = (await import("@/app/api/ownership/visibility/code/route")).POST;
 const verify = (await import("@/app/api/ownership/visibility/verify/route")).POST;
 const save = (await import("@/app/api/ownership/visibility/route")).POST;
 
-const mine = [{ id: "r2", owner_name: "Ada Obi", name_public: false }, { id: "r1", owner_name: "Ada Obi", name_public: true }];
+const mine = [{ id: "r2", owner_name: "Ada Obi", name_public: false, display_name: null }, { id: "r1", owner_name: "Ada Obi", name_public: true, display_name: null }];
 const who = { tag_id: "tag", email: "Ada@Example.com" };
 
 describe("owner visibility API", () => {
@@ -69,7 +69,7 @@ describe("owner visibility API", () => {
 
   it("returns the owner's current choice once verified", async () => {
     const res = await verify(makeRequest({ ...who, code: "123456" }));
-    expect(await res.json()).toEqual({ verification: "proof", name: "Ada Obi", name_public: false });
+    expect(await res.json()).toEqual({ verification: "proof", name: "Ada Obi", display_name: "Ada Obi", name_public: false });
   });
 
   it("won't save without proof", async () => {
@@ -81,8 +81,15 @@ describe("owner visibility API", () => {
 
   it("saves to all of the person's entries, and needs a real true or false", async () => {
     expect((await save(makeRequest({ ...who, verification: "proof", name_public: "yes" }))).status).toBe(400);
-    expect((await save(makeRequest({ ...who, verification: "proof", name_public: true }))).status).toBe(200);
-    expect(update).toHaveBeenCalledExactlyOnceWith({ name_public: true });
+    expect((await save(makeRequest({ ...who, verification: "proof", name_public: true, display_name: "The Collector" }))).status).toBe(200);
+    expect(update).toHaveBeenCalledExactlyOnceWith({ name_public: true, display_name: "The Collector" });
     expect(updatedIds).toHaveBeenCalledWith(["r2", "r1"]);
+  });
+
+  it("won't go public without a name, and keeps the saved one when going private", async () => {
+    expect((await save(makeRequest({ ...who, verification: "proof", name_public: true, display_name: "  " }))).status).toBe(400);
+    expect(update).not.toHaveBeenCalled();
+    expect((await save(makeRequest({ ...who, verification: "proof", name_public: false }))).status).toBe(200);
+    expect(update).toHaveBeenCalledExactlyOnceWith({ name_public: false });
   });
 });

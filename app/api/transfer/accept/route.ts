@@ -8,16 +8,17 @@ import {
   fetchLogoDataUrl,
   certificateUrl,
 } from "@/lib/certificate";
-import { cleanName, isNamePublic } from "@/lib/owner-visibility";
+import { cleanName, isNamePublic, parseDisplayName } from "@/lib/owner-visibility";
 
 const admin = createAdminClient();
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
-  const { acceptance_token, legal_name, name_public } = body as {
+  const { acceptance_token, legal_name, name_public, display_name } = body as {
     acceptance_token?: string;
     legal_name?: string;
     name_public?: boolean;
+    display_name?: string;
   };
 
   if (!acceptance_token) {
@@ -29,6 +30,11 @@ export async function POST(request: Request) {
   const confirmedName = cleanName(legal_name);
   if (legal_name !== undefined && !confirmedName) {
     return NextResponse.json({ error: "Enter your full legal name for the certificate." }, { status: 400 });
+  }
+
+  const displayName = isNamePublic(name_public) ? parseDisplayName(display_name, confirmedName ?? "") : null;
+  if (displayName === undefined) {
+    return NextResponse.json({ error: "Enter the name you want to show." }, { status: 400 });
   }
 
   const now = new Date().toISOString();
@@ -100,6 +106,7 @@ export async function POST(request: Request) {
     p_transfer_id: transfer.id,
     p_to_name: confirmedName,
     p_name_public: isNamePublic(name_public),
+    p_display_name: displayName,
   });
 
   if (rpcError) {
