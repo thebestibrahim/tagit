@@ -3,13 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { ImagePlus, Loader2, RotateCw, X } from "lucide-react";
 import CornerPicker from "@/components/company/CornerPicker";
+import type { PhonePhotos } from "@/components/company/PhonePhotos";
 import { Input } from "@/components/ui/input";
 import { defaultCorners, findCorners, scanSize, straighten, type Corners } from "@/lib/item-view/corners";
 import { FLAT_SIDES, MEASURES, SIDE_LABELS, type FlatSide, type FlatSize } from "@/lib/item-view/sides";
 import { context2d, encodePhoto, makeCanvas, openPhoto, PHOTO_ACCEPT } from "@/lib/photo";
 
-/** `source`, `corners` and `cut` are set for a photo added in this session, not yet uploaded. */
-export type FlatSlot = { url: string; cut?: Blob; corners?: Corners; source?: { photo: HTMLCanvasElement; url: string } };
+/** `unsure`: the corners are a placeholder nobody has checked. `source`, `corners` and `cut` are set for a photo added in this session, not yet uploaded. */
+export type FlatSlot = { url: string; cut?: Blob; corners?: Corners; unsure?: boolean; source?: { photo: HTMLCanvasElement; url: string } };
 export type FlatSlots = Partial<Record<FlatSide, FlatSlot>>;
 
 const OPEN_EDGE = 2600;
@@ -36,18 +37,19 @@ export default function FlatViewEditor({
   setSlots,
   size,
   setSize,
+  phone,
   disabled,
 }: {
   slots: FlatSlots;
   setSlots: React.Dispatch<React.SetStateAction<FlatSlots>>;
   size: FlatSize;
   setSize: React.Dispatch<React.SetStateAction<FlatSize>>;
+  phone: PhonePhotos;
   disabled: boolean;
 }) {
   const [busy, setBusy] = useState<FlatSide | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<FlatSide | null>(null);
-  const [guessed, setGuessed] = useState(true);
   const picker = useRef<HTMLInputElement>(null);
   const picking = useRef<FlatSide>("front");
 
@@ -65,9 +67,10 @@ export default function FlatViewEditor({
 
   const locked = disabled || busy !== null;
 
-  async function add(side: FlatSide, file: File) {
+  async function add(side: FlatSide, file: File, fromPhone = false) {
     setBusy(side);
     setError(null);
+    let placed = false;
     try {
       const photo = await openPhoto(file, OPEN_EDGE);
       const small = scanSize(photo.width, photo.height);
@@ -79,24 +82,30 @@ export default function FlatViewEditor({
       const corners = found ?? defaultCorners(side === "edge");
       const cut = await flatten(photo, corners);
       const shown = await encodePhoto(photo, "image/jpeg");
-      setSlots((prev) => ({ ...prev, [side]: { url: preview(cut), cut, corners, source: { photo, url: preview(shown) } } }));
-      setGuessed(!!found);
-      setOpen(side);
+      setSlots((prev) => ({ ...prev, [side]: { url: preview(cut), cut, corners, unsure: !found, source: { photo, url: preview(shown) } } }));
+      placed = true;
+      // Photos from a phone keep coming, so don't pull the brand away from one they're checking.
+      if (!fromPhone) setOpen(side);
+      else if (!found) setOpen((was) => was ?? side);
     } catch {
       setError("That photo couldn't be opened. Use a JPG, PNG, WebP or HEIC.");
     }
     setBusy(null);
+    return placed;
   }
+
+  const { register } = phone;
+  useEffect(() => register("flat", (side, file) => add(side as FlatSide, file, true)));
 
   async function reshape(side: FlatSide, corners: Corners) {
     const slot = slots[side];
     if (!slot?.source) return;
-    setSlots((prev) => ({ ...prev, [side]: { ...slot, corners } }));
+    setSlots((prev) => ({ ...prev, [side]: { ...slot, corners, unsure: false } }));
     setBusy(side);
     setError(null);
     try {
       const cut = await flatten(slot.source.photo, corners);
-      setSlots((prev) => ({ ...prev, [side]: { ...slot, corners, cut, url: preview(cut) } }));
+      setSlots((prev) => ({ ...prev, [side]: { ...slot, corners, unsure: false, cut, url: preview(cut) } }));
     } catch {
       setSlots((prev) => ({ ...prev, [side]: slot }));
       setError("Those corners couldn't be used. We kept the earlier ones.");
@@ -104,7 +113,7 @@ export default function FlatViewEditor({
     setBusy(null);
   }
 
-  const editing = open && slots[open]?.source && slots[open]?.corners ? { side: open, src: slots[open].source.url, corners: slots[open].corners } : null;
+  const editing = open && slots[open]?.source && slots[open]?.corners ? { side: open, src: slots[open].source.url, corners: slots[open].corners, unsure: !!slots[open].unsure } : null;
 
   return (
     <>
@@ -120,7 +129,6 @@ export default function FlatViewEditor({
                 onClick={() => {
                   // A new photo opens its corners again. A saved one has none, so it is replaced.
                   if (slot?.source && open !== side) {
-                    setGuessed(true);
                     setOpen(side);
                     return;
                   }
@@ -162,7 +170,7 @@ export default function FlatViewEditor({
                 </button>
               )}
               <p className="mt-1.5 text-center text-body-sm font-medium" style={{ color: "var(--color-charcoal)" }}>{SIDE_LABELS[side]}</p>
-              <p className="text-center text-caption" style={{ color: "var(--color-slate)" }}>{HINTS[side]}</p>
+              <p className="text-center text-caption" style={{ color: slot?.unsure ? "var(--color-alert)" : "var(--color-slate)" }}>{slot?.unsure ? "Set the corners" : HINTS[side]}</p>
             </div>
           );
         })}
@@ -188,7 +196,7 @@ export default function FlatViewEditor({
       {editing && (
         <div className="mt-5">
           <p className="mb-3 text-body-sm" style={{ color: "var(--color-graphite)" }}>
-            {guessed
+            {!editing.unsure
               ? `Check the corners of the ${SIDE_LABELS[editing.side].toLowerCase()}. Drag any that are off. Everything outside them is cut away.`
               : `We couldn't find the corners of the ${SIDE_LABELS[editing.side].toLowerCase()}. Drag the four handles onto them.`}
           </p>

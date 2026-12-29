@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useRef, useMemo } from "react";
+import { useEffect, useState, useRef, useMemo } from "react";
 import { PHOTO_ACCEPT, preparePhotos } from "@/lib/photo";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Loader2, ImagePlus, X, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PhoneButton, PhoneDialog, usePhonePhotos } from "@/components/company/PhonePhotos";
 import View3DEditor, { useView3D } from "@/components/company/View3DEditor";
 import { INDUSTRY_FIELDS, groupFields } from "@/lib/industry-fields";
 import type { FieldDef } from "@/lib/industry-fields";
@@ -79,6 +80,16 @@ export default function ProductForm({
   function setField(key: string, value: string) {
     setFields((f) => ({ ...f, [key]: value }));
   }
+
+  const phone = usePhonePhotos({ name, room: Math.max(0, MAX_PHOTOS - photoCount), view: view.forPhone });
+  const { register } = phone;
+  useEffect(() =>
+    register("gallery", (_, file) => {
+      if (photoCount >= MAX_PHOTOS) return false;
+      setImages((prev) => [...prev, { file, preview: URL.createObjectURL(file) }]);
+      return true;
+    })
+  );
 
   async function handleFiles(files: FileList | null) {
     const picked = Array.from(files ?? []);
@@ -223,6 +234,7 @@ export default function ProductForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-8">
+      <PhoneDialog phone={phone} />
       {/* Link tags & cards */}
       <div className="card-raised rounded-xl p-6">
         <h2 className="text-body font-semibold mb-1" style={{ color: "var(--color-charcoal)" }}>
@@ -325,13 +337,13 @@ export default function ProductForm({
 
       {/* Photos */}
       <div className="card-raised rounded-xl p-6">
-        <h2 className="text-body font-semibold mb-1" style={{ color: "var(--color-charcoal)" }}>
-          Product photos
-        </h2>
-        <p className="text-body-sm mb-4" style={{ color: "var(--color-slate)" }}>
-          Up to 5 images. First image shown on the scan page.
-        </p>
-
+        <div className="mb-4 flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-body font-semibold mb-1" style={{ color: "var(--color-charcoal)" }}>Product photos</h2>
+            <p className="text-body-sm" style={{ color: "var(--color-slate)" }}>Up to 5 images. First image shown on the scan page.</p>
+          </div>
+          <PhoneButton phone={phone} disabled={loading} />
+        </div>
         <div className="flex flex-wrap gap-3">
           {existingPhotos.map((url, i) => (
             <div
@@ -451,7 +463,7 @@ export default function ProductForm({
       </div>
 
       {/* 3D view */}
-      <View3DEditor view={view} name={name} disabled={loading} />
+      <View3DEditor view={view} name={name} phone={phone} disabled={loading} />
 
       {/* Industry-specific fields */}
       {Object.entries(grouped).map(([groupName, groupFields]) => (
@@ -480,7 +492,7 @@ export default function ProductForm({
 
       <button
         type="submit"
-        disabled={loading || preparing || selectedIds.length === 0}
+        disabled={loading || preparing || phone.arriving || selectedIds.length === 0}
         className="flex items-center gap-2 px-6 py-3 rounded-lg font-medium text-body-sm"
         style={{
           backgroundColor: loading || selectedIds.length === 0 ? "var(--color-stone)" : "var(--color-onyx)",
