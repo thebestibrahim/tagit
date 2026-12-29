@@ -36,12 +36,12 @@ const HINTS: Partial<Record<ViewSide, string>> = {
 const SOLID_TIPS = [
   "Use a plain background and the same lighting for every photo.",
   "Shoot straight on, from the same distance each time.",
-  "Without a right side photo, buyers see the left side mirrored, with a label saying so. Add it if the two sides differ.",
+  "Without a right side photo, buyers see the left side mirrored. Add it if the two sides differ at all.",
 ];
 const FLAT_TIPS = [
   "Shoot in even daylight, without flash or your own shadow. We don't change the colours.",
   "Get all four corners in. Any background works, and a hand in the shot is fine if it doesn't cover the piece.",
-  "What you don't photograph stays plain, and buyers are told so.",
+  "Edges you don't photograph stay one plain colour.",
 ];
 const KINDS: { kind: ViewKind; title: string; note: string }[] = [
   { kind: "solid", title: "Solid piece", note: "Shoes, bags, boxes. 5 or 6 photos, and it turns every way." },

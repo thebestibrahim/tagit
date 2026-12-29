@@ -8,8 +8,8 @@ import type { ShownView } from "@/lib/item-view/sides";
 const FACE_LABELS: Record<Face, string> = {
   front: "Front",
   back: "Back",
-  left: "Left side",
-  right: "Right side",
+  left: "Left",
+  right: "Right",
   top: "Top",
   bottom: "Bottom",
 };
@@ -18,27 +18,21 @@ const UP = Math.PI / 2;
 /** How far a flat piece tips up or down, and sideways when its back wasn't photographed. */
 const TILT = 0.65;
 
-/** What the reader is looking at, and whether a photo backs it up. */
-function caption(view: ShownView, yaw: number, face: Face): [string, string] {
-  if (view.kind === "solid") {
-    return [FACE_LABELS[face], face === "right" && !view.photos.right ? "Mirrored from the left, not photographed" : "From a photo"];
-  }
-  const { edge } = view.photos;
-  const edges = edge ? "One edge photographed" : "Edges not photographed";
-  if (Math.abs(Math.cos(yaw)) > 0.3) return [Math.cos(yaw) > 0 ? "Front" : "Back", `From a photo. ${edges}.`];
-  return Math.sin(yaw) > 0 ? ["Right edge", edge ? "From a photo" : "Plain, not photographed"] : ["Left edge", "Plain, not photographed"];
+/** A flat piece is so thin that its edges only count once it is nearly side on. */
+function flatFace(yaw: number): Face {
+  if (Math.abs(Math.cos(yaw)) > 0.3) return Math.cos(yaw) > 0 ? "front" : "back";
+  return Math.sin(yaw) > 0 ? "right" : "left";
 }
 
 /**
  * An item the reader turns by dragging or with the arrow keys. Fills its
- * parent, which must be positioned. The label always says whether the side in
- * view was photographed, because on a page about authenticity a mirrored side
- * must never pass for a real one.
+ * parent, which must be positioned. The label names the side in view and
+ * nothing else.
  */
 export default function ItemViewer({ view, name }: { view: ShownView; name: string }) {
   const stage = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
-  const [[title, source], setCaption] = useState<[string, string]>(["", ""]);
+  const [face, setFace] = useState<Face>("front");
   const [behind, setBehind] = useState(false);
   const turnOver = useRef<() => void>(() => {});
   const [touched, setTouched] = useState(false);
@@ -84,8 +78,7 @@ export default function ItemViewer({ view, name }: { view: ShownView; name: stri
       yaw = Math.max(-most, Math.min(most, yaw));
       pitch = Math.max(-tip, Math.min(tip, pitch));
       renderer?.draw(yaw, pitch);
-      const now = caption(view, yaw, facing(yaw, pitch));
-      setCaption((was) => (was[0] === now[0] && was[1] === now[1] ? was : now));
+      setFace(flat ? flatFace(yaw) : facing(yaw, pitch));
       setBehind(Math.cos(yaw) < 0);
       if (target || Math.abs(spinX) + Math.abs(spinY) > 0.0005) ask();
     };
@@ -192,11 +185,14 @@ export default function ItemViewer({ view, name }: { view: ShownView; name: stri
     >
       {status === "ready" ? (
         <>
-          <div aria-live="polite" style={{ position: "absolute", left: 14, top: 12, pointerEvents: "none" }}>
-            <p style={{ margin: 0, fontFamily: "var(--font-display)", fontSize: 21, lineHeight: 1.15, color: "#15130F" }}>
-              {title}
+          <div aria-live="polite" style={{ position: "absolute", left: 0, right: 0, top: 14, textAlign: "center", pointerEvents: "none" }}>
+            <p
+              key={face}
+              style={{ margin: 0, fontFamily: "var(--font-display)", fontSize: 26, lineHeight: 1.1, letterSpacing: "-0.01em", color: "#15130F", animation: "item-face 320ms ease-out" }}
+            >
+              {FACE_LABELS[face]}
             </p>
-            <p style={note}>{source}</p>
+            <style>{`@keyframes item-face { from { opacity: 0; transform: translateY(4px) } } @media (prefers-reduced-motion: reduce) { @keyframes item-face { from { opacity: 1 } } }`}</style>
           </div>
           {view.kind === "flat" && view.photos.back && (
             <button

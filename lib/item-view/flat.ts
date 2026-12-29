@@ -123,7 +123,7 @@ function plainColour(photo: HTMLCanvasElement | undefined): [number, number, num
 }
 
 /** Space kept clear for the label above and the hint below, in CSS pixels. */
-const [ABOVE, BELOW, BESIDE] = [68, 62, 28];
+const [ABOVE, BELOW, BESIDE] = [58, 62, 28];
 
 /** Throws when the browser has no WebGL2. */
 export async function createFlatRenderer(canvas: HTMLCanvasElement, urls: FlatPhotos, size: FlatSize): Promise<Renderer> {

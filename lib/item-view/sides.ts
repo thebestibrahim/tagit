@@ -3,11 +3,11 @@
  *
  * Solid (shoes, bags, boxes): five or six photos the viewer turns into a shape a
  * buyer can rotate. The right side is the optional sixth. Without it the viewer
- * mirrors the left side and says so.
+ * mirrors the left side, and the form tells the brand so.
  *
  * Flat (paintings, prints, framed work): the front, and optionally the back and
  * one edge, on a thin block of the piece's own proportions. What wasn't
- * photographed is left plain and the viewer says so.
+ * photographed is left plain.
  */
 
 export const REQUIRED_SIDES = ["front", "back", "left", "top", "bottom"] as const;
