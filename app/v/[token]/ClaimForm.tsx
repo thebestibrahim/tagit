@@ -5,7 +5,7 @@ import { Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 import s from "@/components/consumer/consumer.module.css";
 import VisibilityChoice from "@/components/consumer/VisibilityChoice";
 
-type Step = "form" | "otp" | "success";
+type Step = "form" | "otp" | "choose" | "success";
 
 export default function ClaimForm({
   tagId,
@@ -22,6 +22,7 @@ export default function ClaimForm({
   const [namePublic, setNamePublic] = useState(false);
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
+  const [verification, setVerification] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -47,21 +48,46 @@ export default function ClaimForm({
     setLoading(false);
   }
 
-  async function handleVerifyAndClaim(e: React.FormEvent) {
+  async function handleVerify(e: React.FormEvent) {
     e.preventDefault();
     setError("");
     setLoading(true);
 
-    // OTP verification and claim creation happen atomically server-side
+    const res = await fetch("/api/claim/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, code: otp }),
+    });
+    const data = await res.json();
+    setLoading(false);
+    if (!res.ok) {
+      setError(data.error || "That code didn't work. Check it and try again.");
+      return;
+    }
+
+    setVerification(data.verification);
+    setStep("choose");
+  }
+
+  async function handleClaim(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+
     const claimRes = await fetch("/api/claim", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tag_id: tagId, claimant_name: name, claimant_email: email, otp_code: otp.trim(), name_public: namePublic }),
+      body: JSON.stringify({ tag_id: tagId, claimant_name: name, claimant_email: email, verification, name_public: namePublic }),
     });
 
     const claimData = await claimRes.json();
     if (!claimRes.ok) {
-      setError(claimData.error || "That code didn't work. Check it and try again.");
+      setError(claimData.error || "We couldn't submit your claim. Try again in a moment.");
+      // The confirmation ran out: start again, with their details still filled in.
+      if (claimRes.status === 403) {
+        setOtp("");
+        setStep("form");
+      }
       setLoading(false);
       return;
     }
@@ -95,7 +121,6 @@ export default function ClaimForm({
             <label htmlFor="claim-email" className={s.label}>Email</label>
             <input id="claim-email" className={s.input} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" inputMode="email" placeholder="you@example.com" />
           </div>
-          <VisibilityChoice name={name} value={namePublic} onChange={setNamePublic} />
           <button type="submit" disabled={loading} className={s.button} style={{ marginTop: 4 }}>
             {loading && <Loader2 size={16} className={s.spin} aria-hidden />}
             {loading ? "Sending the code" : "Send me a code"}
@@ -108,7 +133,7 @@ export default function ClaimForm({
       )}
 
       {step === "otp" && (
-        <form onSubmit={handleVerifyAndClaim} className={s.form}>
+        <form onSubmit={handleVerify} className={s.form}>
           <p className={s.formLead} style={{ margin: 0 }}>
             We sent a 6-digit code to <strong style={{ color: "var(--ink)" }}>{email}</strong>.
           </p>
@@ -131,10 +156,24 @@ export default function ClaimForm({
           </div>
           <button type="submit" disabled={loading || otp.length !== 6} className={s.button} style={{ marginTop: 4 }}>
             {loading && <Loader2 size={16} className={s.spin} aria-hidden />}
-            {loading ? "Adding you to the record" : "Claim this piece"}
+            {loading ? "Checking" : "Confirm it's me"}
           </button>
           <button type="button" className={s.textButton} onClick={() => { setStep("form"); setError(""); setOtp(""); }}>
             Use a different email
+          </button>
+        </form>
+      )}
+
+      {step === "choose" && (
+        <form onSubmit={handleClaim} className={s.form}>
+          <p className={s.formLead} style={{ margin: 0 }} role="status">
+            You&apos;re confirmed. Choose what people see, then finish your claim.
+          </p>
+          {error && <ErrorNote>{error}</ErrorNote>}
+          <VisibilityChoice name={name} value={namePublic} onChange={setNamePublic} />
+          <button type="submit" disabled={loading} className={s.button} style={{ marginTop: 4 }}>
+            {loading && <Loader2 size={16} className={s.spin} aria-hidden />}
+            {loading ? "Submitting your claim" : "Claim this piece"}
           </button>
         </form>
       )}
