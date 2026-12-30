@@ -1,0 +1,59 @@
+/* The rooms of the public site. The colours along the edges of a picture (--w along the top, --f along the floor)
+   are registered so that one room can turn into the next. */
+@property --w0 { syntax: "<color>"; inherits: true; initial-value: #0000; }
+@property --w1 { syntax: "<color>"; inherits: true; initial-value: #0000; }
+@property --w2 { syntax: "<color>"; inherits: true; initial-value: #0000; }
+@property --w3 { syntax: "<color>"; inherits: true; initial-value: #0000; }
+@property --w4 { syntax: "<color>"; inherits: true; initial-value: #0000; }
+@property --f0 { syntax: "<color>"; inherits: true; initial-value: #0000; }
+@property --f1 { syntax: "<color>"; inherits: true; initial-value: #0000; }
+@property --f2 { syntax: "<color>"; inherits: true; initial-value: #0000; }
+@property --f3 { syntax: "<color>"; inherits: true; initial-value: #0000; }
+@property --f4 { syntax: "<color>"; inherits: true; initial-value: #0000; }
+
+/* room: the wall. deep: the foot of the page. tint: the paper. mark: buttons on the paper. */
+[data-room="emerald"] {
+  --room: #2f4c3d;
+  --deep: #15271f;
+  --tint: #e3ebe0;
+  --mark: #24503d;
+  --on: #fdf9f0;
+  --act: #e3be78;
+  --act-on: #1f1609;
+}
+[data-room="burgundy"] {
+  --room: #642b35;
+  --deep: #2f101a;
+  --tint: #f4e2e0;
+  --mark: #6d2338;
+  --on: #fdf5f0;
+  --act: #e3be78;
+  --act-on: #1f1609;
+}
+[data-room="saffron"] {
+  --room: #d09a58;
+  --deep: #461527;
+  --tint: #fbeac6;
+  --mark: #6d2338;
+  --on: #310c19;
+  --act: #5a1a2e;
+  --act-on: #fdf5f0;
+}
+[data-room="blue"] {
+  --room: #35548c;
+  --deep: #14223f;
+  --tint: #dfe8f4;
+  --mark: #2b4a83;
+  --on: #fbfaf6;
+  --act: #e3be78;
+  --act-on: #1f1609;
+}
+[data-room="rust"] {
+  --room: #a34735;
+  --deep: #431a10;
+  --tint: #fae2d6;
+  --mark: #8a3a25;
+  --on: #fff7f0;
+  --act: #f0cc88;
+  --act-on: #1f1609;
+}

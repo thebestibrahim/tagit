@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { AuthShell, AuthTitle, AuthLead, Field, FormError, SubmitButton, authStyles as s } from "@/components/auth/auth-chrome";
-import { RoomSeal } from "@/components/auth/certificate";
 
 export default function LoginForm() {
   const router = useRouter();
@@ -36,17 +35,10 @@ export default function LoginForm() {
 
   return (
     <AuthShell
-      room={<RoomSeal />}
-      caption="Proof that stays with the piece."
-      aside={
-        <>
-          <span className={s.topAsideLead}>New to Tagit?</span>
-          <Link href="/auth/register">Apply for access</Link>
-        </>
-      }
+      other={{ lead: "New to Tagit?", href: "/auth/register", label: "Apply as a maker" }}
     >
       <AuthTitle>Sign in to Tagit</AuthTitle>
-      <AuthLead>Your catalogue, certificates and ownership records.</AuthLead>
+      <AuthLead>Your pieces, their pages and who owns them.</AuthLead>
 
       <form onSubmit={handleLogin} className={s.form}>
         <Field

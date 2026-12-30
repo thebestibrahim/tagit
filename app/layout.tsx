@@ -26,9 +26,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Tagit — Identity Infrastructure for Luxury",
+  title: "Tagit: know it is real, and know its story",
   description:
-    "The global identity and ownership infrastructure for physical luxury goods. Every luxury item gets a permanent, verifiable digital identity.",
+    "See that a piece is real, who made it and who has owned it.",
 };
 
 export default function RootLayout({

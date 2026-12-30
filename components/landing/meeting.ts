@@ -93,7 +93,7 @@ export function meet(way: Way, cast: Cast, options: { arriving: boolean; small: 
       { clipPath: `circle(150% at ${from})`, offset: at(ms + 700) },
       { clipPath: `circle(150% at ${from})` },
     ]);
-    if (sheet !== page) play(sheet, [{ opacity: 0 }, { opacity: 0, offset: at(ms + 100) }, { opacity: 1, offset: at(ms + 700) }, { opacity: 1 }]);
+    if (sheet !== page) play(sheet, [{ opacity: 0.2 }, { opacity: 0.2, offset: at(ms + 100) }, { opacity: 1, offset: at(ms + 700) }, { opacity: 1 }]);
   };
 
   if (way === "card") {

@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { AuthShell, AuthTitle, AuthLead, Field, FormError, SubmitButton, authStyles as s } from "@/components/auth/auth-chrome";
-import { RoomSeal } from "@/components/auth/certificate";
 
 export default function ForgotPasswordForm() {
   const searchParams = useSearchParams();
@@ -42,7 +41,7 @@ export default function ForgotPasswordForm() {
   }
 
   return (
-    <AuthShell room={<RoomSeal />} caption="Proof that stays with the piece." backHref={loginHref} backLabel="Back to sign in">
+    <AuthShell backHref={loginHref} backLabel="Back to sign in">
       {sent ? (
         <>
           <AuthTitle>Check your inbox</AuthTitle>
