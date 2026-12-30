@@ -117,9 +117,10 @@ export function createCamera(set: Set, options: { start: PieceKey; calm: boolean
       el.style.transform = `translate3d(${(s.x + step).toFixed(2)}px, ${s.y.toFixed(2)}px, 0) scale(${(HALF * s.size).toFixed(5)}) translate(${-CUTS[key].x * 100}%, ${-CUTS[key].y * 100}%)`;
     }
     const w = seen(WORDS);
-    words.style.transform = `translate3d(${w.x.toFixed(2)}px, ${w.y.toFixed(2)}px, 0) scale(${w.size.toFixed(4)})`;
-    words.style.opacity = (1 - smooth((p - 0.16) / 0.3)).toFixed(3);
-    words.style.visibility = p > 0.5 ? "hidden" : "";
+    // The headline is gone before the edge of the screen could cut it.
+    words.style.transform = `translate3d(${(w.x * 0.25).toFixed(2)}px, ${w.y.toFixed(2)}px, 0) scale(${w.size.toFixed(4)})`;
+    words.style.opacity = (1 - smooth((p - 0.06) / 0.26)).toFixed(3);
+    words.style.visibility = p > 0.34 ? "hidden" : "";
     names.style.opacity = (1 - smooth(p / 0.16)).toFixed(3);
     names.style.visibility = p > 0.2 ? "hidden" : "";
     const b = seen(WALL);
