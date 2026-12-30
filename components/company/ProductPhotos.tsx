@@ -5,7 +5,7 @@ import { ImagePlus, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import BackgroundDialog from "@/components/company/BackgroundDialog";
 import { PhoneButton, type PhonePhotos } from "@/components/company/PhonePhotos";
-import { BACKDROPS, CutoutError, liftItem, onBackdrop, type Lifted } from "@/lib/cutout/lift";
+import { CutoutError, liftItem, onBackdrop, type Backdrop, type Lifted } from "@/lib/cutout/lift";
 import { PHOTO_ACCEPT, preparePhotos } from "@/lib/photo";
 
 export const MAX_PHOTOS = 5;
@@ -14,7 +14,7 @@ export const MAX_PHOTOS = 5;
  * `url` is what's shown. `file` is set while it still has to be uploaded.
  * `source` is the photo as it came, so its background can be put back.
  */
-type Photo = { id: string; url: string; file?: File; source: { url: string; file?: File }; lifted?: Lifted; color?: string | null };
+type Photo = { id: string; url: string; file?: File; source: { url: string; file?: File }; lifted?: Lifted; backdrop?: Backdrop | null };
 
 const fresh = (url: string, file?: File): Photo => ({ id: crypto.randomUUID(), url, file, source: { url, file } });
 
@@ -106,22 +106,22 @@ export default function ProductPhotos({ state, phone, disabled }: { state: Retur
     setBusy(false);
   }
 
-  /** Put a photo on a colour, or back as it was. False when nothing is left of the item. */
-  async function apply(photo: Photo, lifted: Lifted, color: string | null) {
-    if (color === null) {
-      change(photo.id, { ...photo.source, file: photo.source.file, lifted, color });
+  /** Put a photo on a background, or back as it was. False when nothing is left of the item. */
+  async function apply(photo: Photo, lifted: Lifted, backdrop: Backdrop | null) {
+    if (backdrop === null) {
+      change(photo.id, { ...photo.source, file: photo.source.file, lifted, backdrop });
       return true;
     }
-    const blob = await onBackdrop(lifted, color);
+    const blob = await onBackdrop(lifted, backdrop);
     if (!blob) return false;
     const file = new File([blob], "photo.jpg", { type: blob.type });
-    change(photo.id, { url: URL.createObjectURL(file), file, lifted, color });
+    change(photo.id, { url: URL.createObjectURL(file), file, lifted, backdrop });
     return true;
   }
 
-  async function save(lifted: Lifted, color: string | null) {
+  async function save(lifted: Lifted, backdrop: Backdrop | null) {
     const photo = photos.find((p) => p.id === editing?.id);
-    if (photo && !(await apply(photo, lifted, color))) {
+    if (photo && !(await apply(photo, lifted, backdrop))) {
       toast.error("There's nothing left of the item. Undo some of the erasing first.");
       return false;
     }
@@ -129,16 +129,16 @@ export default function ProductPhotos({ state, phone, disabled }: { state: Retur
     return true;
   }
 
-  async function saveAll(lifted: Lifted, color: string | null) {
+  async function saveAll(lifted: Lifted, backdrop: Backdrop | null) {
     const others = photos.filter((p) => p.id !== editing?.id);
-    if (!(await save(lifted, color))) return;
+    if (!(await save(lifted, backdrop))) return;
     setBusy(true);
     let missed = 0;
     for (const photo of others) {
       setWorking(photo.id);
       try {
         const found = await lift(photo);
-        if (!found || !(await apply(photo, found, color))) missed++;
+        if (!found || !(await apply(photo, found, backdrop))) missed++;
       } catch {
         missed++;
       }
@@ -228,8 +228,9 @@ export default function ProductPhotos({ state, phone, disabled }: { state: Retur
         <BackgroundDialog
           title="Photo background"
           lifted={editing.lifted}
-          color={current.color === undefined ? BACKDROPS[1].color : current.color}
-          onSave={async (lifted, color) => void (await save(lifted, color))}
+          // The same as the last photo done, so a set matches without trying.
+          backdrop={current.backdrop !== undefined ? current.backdrop : (photos.findLast((p) => p.backdrop)?.backdrop ?? { color: "#EDE4D3", texture: "linen" })}
+          onSave={async (lifted, backdrop) => void (await save(lifted, backdrop))}
           onSaveAll={photos.length > 1 ? saveAll : undefined}
           onClose={() => setEditing(null)}
         />

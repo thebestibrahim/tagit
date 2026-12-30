@@ -6,6 +6,7 @@
 import { cleanEdges, cutSides, dropSpecks, firmEdges, framing, itemBox, type Box, type Sides } from "./pixels";
 import { MODEL_EDGE } from "./shared";
 import { clearBackground } from "./plain";
+import { dye, materialField, type Texture } from "./texture";
 import { context2d, encodePhoto, makeCanvas, openPhoto } from "@/lib/photo";
 
 /** A photo and what to keep of it: `mask` is the photo's size, solid where the item is. */
@@ -15,11 +16,20 @@ export type Lifted = { photo: HTMLCanvasElement; mask: HTMLCanvasElement };
 export class CutoutError extends Error {}
 
 const MAX_EDGE = 2000;
-export const BACKDROPS = [
+
+/** What goes behind an item: a colour, flat or as a material. */
+export type Backdrop = { color: string; texture: Texture | null };
+
+export const COLORS = [
   { name: "White", color: "#FFFFFF" },
-  { name: "Ivory", color: "#F5F2EC" },
-  { name: "Stone", color: "#D8D2C6" },
-  { name: "Black", color: "#141416" },
+  { name: "Ivory", color: "#EDE4D3" },
+  { name: "Champagne", color: "#CDB48C" },
+  { name: "Taupe", color: "#8F8071" },
+  { name: "Clay", color: "#9A5A40" },
+  { name: "Burgundy", color: "#5A1A24" },
+  { name: "Forest", color: "#1E3A2F" },
+  { name: "Midnight", color: "#1C2740" },
+  { name: "Black", color: "#1B1A1B" },
 ] as const;
 
 /** Wake the server's model ahead of the first photo. */
@@ -136,22 +146,53 @@ export async function itemOnly(lifted: Lifted): Promise<Blob | null> {
   return encodePhoto(out, "image/webp");
 }
 
-/** The item on a plain colour with a faint shadow, framed for a product photo. */
-export async function onBackdrop(lifted: Lifted, color: string): Promise<Blob | null> {
+const fields = new Map<string, Float32Array>();
+let dyed: { key: string; canvas: HTMLCanvasElement } | null = null;
+
+/** A square of material in a colour. The last one is kept, for the next photo of a set. */
+export function material(texture: Texture, color: string, size: number): HTMLCanvasElement {
+  const key = `${texture} ${color} ${size}`;
+  if (dyed?.key === key) return dyed.canvas;
+  const cloth = `${texture} ${size}`;
+  const field = fields.get(cloth) ?? materialField(texture, size);
+  fields.set(cloth, field);
+  const canvas = makeCanvas(size, size);
+  context2d(canvas).putImageData(new ImageData(dye(field, size, color), size, size), 0, 0);
+  // Little samples come in threes and would push the real one out.
+  if (size >= 1000) dyed = { key, canvas };
+  return canvas;
+}
+
+/** The item on its new background with a soft shadow, framed for a product photo. Null when nothing is left of it. */
+export function stage(lifted: Lifted, { color, texture }: Backdrop): HTMLCanvasElement | null {
   const found = item(lifted);
   if (!found) return null;
   const { canvas, box, cut } = found;
   const frame = framing(box, cut, canvas.width, canvas.height);
-  const scale = Math.min(1, 2000 / Math.max(frame.width, frame.height));
+  const scale = Math.min(1, MAX_EDGE / Math.max(frame.width, frame.height));
   const out = makeCanvas(frame.width * scale, frame.height * scale);
   const ctx = context2d(out);
-  ctx.fillStyle = color;
-  ctx.fillRect(0, 0, out.width, out.height);
   ctx.imageSmoothingQuality = "high";
+  if (texture) {
+    const edge = Math.max(out.width, out.height);
+    ctx.drawImage(material(texture, color, edge > 1100 ? MAX_EDGE : 1000), (out.width - edge) / 2, (out.height - edge) / 2, edge, edge);
+  } else {
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, out.width, out.height);
+  }
   const size = Math.max(box.width, box.height) * scale;
-  ctx.shadowColor = "rgba(20,16,10,0.28)";
-  ctx.shadowBlur = size * 0.045;
-  ctx.shadowOffsetY = size * 0.014;
-  ctx.drawImage(canvas, -frame.left * scale, -frame.top * scale, canvas.width * scale, canvas.height * scale);
-  return encodePhoto(out, "image/jpeg");
+  // On a material the item rests close to it: a wide shadow, then a tight one.
+  const shadows = texture ? [[0.4, 0.075, 0.03], [0.34, 0.016, 0.006]] : [[0.28, 0.045, 0.014]];
+  for (const [strength, blur, drop] of shadows) {
+    ctx.shadowColor = `rgba(20,14,8,${strength})`;
+    ctx.shadowBlur = size * blur;
+    ctx.shadowOffsetY = size * drop;
+    ctx.drawImage(canvas, -frame.left * scale, -frame.top * scale, canvas.width * scale, canvas.height * scale);
+  }
+  return out;
+}
+
+export async function onBackdrop(lifted: Lifted, backdrop: Backdrop): Promise<Blob | null> {
+  const out = stage(lifted, backdrop);
+  return out && encodePhoto(out, "image/jpeg");
 }
