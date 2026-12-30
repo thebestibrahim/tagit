@@ -257,7 +257,7 @@ export function Showcase({ children }: { children: ReactNode }) {
               </p>
             </div>
             <div className={s.way}>
-              <Cropped className={s.close} image={piece.close.image} crop={piece.close.crop} alt={piece.close.alt} sizes="560px" />
+              <Cropped className={s.close} image={piece.close.image} crop={piece.close.crop} alt={piece.close.alt} sizes={`${Math.round(parseFloat(piece.close.crop.width) * 1.12)}px`} />
               <p>{piece.way}</p>
             </div>
             <button className={s.button} type="button" onClick={pass}>
