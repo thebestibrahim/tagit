@@ -1,0 +1,13 @@
+/* The window someone chooses grows into the full picture. These belong to the
+   whole document, so they cannot live in the stylesheet module. */
+::view-transition-group(piece) {
+  animation-duration: 0.95s;
+  animation-timing-function: cubic-bezier(0.6, 0, 0.12, 1);
+}
+::view-transition-old(piece),
+::view-transition-new(piece) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 0 75%;
+}

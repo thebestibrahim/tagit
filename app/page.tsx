@@ -1,41 +1,48 @@
-import LenisInit from "@/components/landing/interactive/lenis-init";
-import { Grain, Vignette } from "@/components/landing/interactive/cinema";
-import LandingNav from "@/components/landing/nav";
-import Hero from "@/components/landing/hero";
-import Stats from "@/components/landing/stats";
-import LuxuryGallery from "@/components/landing/luxury-gallery";
-import Problem from "@/components/landing/problem";
-import Pillars from "@/components/landing/pillars";
-import HowItWorks from "@/components/landing/how-it-works";
-import Industries from "@/components/landing/industries";
-import Pricing from "@/components/landing/pricing";
-import CtaSection from "@/components/landing/cta";
-import LandingFooter from "@/components/landing/footer";
+import type { Metadata } from "next";
+import { Tenor_Sans } from "next/font/google";
+import Link from "next/link";
+import { LandingFooter } from "@/components/landing/footer";
+import { LandingNav } from "@/components/landing/nav";
+import { Closing, HowToBeSure, MakersAndOwners, TagsAndCards } from "@/components/landing/sections";
+import { Showcase } from "@/components/landing/showcase";
+import share from "@/components/landing/media/share.jpg";
+import s from "@/components/landing/landing.module.css";
+import "@/components/landing/transition.css";
+
+const tenor = Tenor_Sans({ weight: "400", subsets: ["latin", "latin-ext"], display: "swap" });
+
+const title = "Tagit: know it is real, and know its story";
+const description =
+  "See that a piece is real, who made it and who has owned it. For art, jewellery, fashion and the things people collect.";
+
+export const metadata: Metadata = {
+  metadataBase: new URL((process.env.NEXT_PUBLIC_APP_URL || "https://tagitlux.com").trim()),
+  title,
+  description,
+  openGraph: { title, description, url: "/", siteName: "Tagit", type: "website", images: [{ url: share.src, width: share.width, height: share.height, alt: "A gown, a book, a ring, a painting and a bag standing together." }] },
+  twitter: { card: "summary_large_image", title, description, images: [share.src] },
+};
 
 export default function LandingPage() {
   return (
-    <>
-      <LenisInit />
-      {/* One lens over the whole reel: grain and edge falloff, above every
-          section but below nothing the visitor can click. */}
-      <Grain />
-      <Vignette />
+    <div className={`${s.page} ${tenor.className}`}>
       <LandingNav />
-      {/* Order is the argument: say what it is and how it works before asking
-          anyone to care why. The scan sequence used to sit six sections down,
-          after four sections of detail nobody had context for yet. */}
-      <main style={{ backgroundColor: "#08080A" }}>
-        <Hero />
-        <HowItWorks />
-        <Pillars />
-        <LuxuryGallery />
-        <Problem />
-        <Stats />
-        <Industries />
-        <Pricing />
-        <CtaSection />
+      <main>
+        <Showcase>
+          <div className={s.intro}>
+            <h1>Know that it is real, who made it and who has owned it</h1>
+            <div>
+              <p>Every piece here has its own page. Hold your phone to its tag or its card and the page opens. Choose one and see.</p>
+              <Link className={s.button} href="/auth/register">Apply for access</Link>
+            </div>
+          </div>
+        </Showcase>
+        <HowToBeSure />
+        <TagsAndCards font={tenor.style.fontFamily} />
+        <MakersAndOwners />
+        <Closing />
       </main>
       <LandingFooter />
-    </>
+    </div>
   );
 }
