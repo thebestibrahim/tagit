@@ -1,42 +1,44 @@
 /*
- * The auth room.
+ * Sign in, apply, and the password pages.
  *
- * Two surfaces: the dark room on the left, where the certificate sits under
- * one key light, and the paper on the right, where the form is. The paper
- * scrolls with the document; the room is pinned beside it. Nothing here is
- * locked to the viewport height, so a long form can never clip its own top.
+ * Two halves: a painted room on the left, the same rooms the public pages are
+ * painted in (see components/landing/rooms.css), and the paper on the right,
+ * where the form is. The paper scrolls with the document; the room is pinned
+ * beside it. Nothing here is locked to the viewport height, so a long form can
+ * never clip its own top.
  */
 
 .shell {
-  --paper: #fafaf8;
+  --paper: var(--tint);
   --field: #ffffff;
-  --ink: #0a0a0b;
-  --ink-soft: #1f1f22;
-  --body: #55555b;
-  --quiet: #6c6c73;
-  --rule: #e8e2d5;
-  --edge: #cfc8ba;
-  --edge-hover: #a9a193;
-  --gold: #b8945d;
-  --gold-text: #8b6f3f;
-  --alert: #a64545;
-  --verified: #2d6a4f;
-  --room: #0d0c0a;
+  --ink: #1b1a17;
+  --ink-soft: #2a2824;
+  --body: #4c4943;
+  --quiet: #5d5850;
+  --rule: #1b1a1726;
+  --edge: #1b1a1759;
+  --edge-hover: #1b1a178c;
+  --alert: #a0302f;
+  --verified: #23593f;
 
   min-height: 100svh;
   display: grid;
-  grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
+  grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
   background: var(--paper);
   color: var(--ink);
+  color-scheme: light;
+  -webkit-font-smoothing: antialiased;
 }
 
 /* ── The room ─────────────────────────────────────────────── */
 
 .room {
-  background:
-    radial-gradient(60% 46% at 50% 44%, rgba(200, 164, 100, 0.07), transparent 72%) fixed,
-    var(--room);
-  color: #f0ede6;
+  position: relative;
+  color: var(--on);
+  background: linear-gradient(90deg, var(--w0), var(--w1) 25%, var(--w2) 50%, var(--w3) 75%, var(--w4));
+}
+.floor {
+  background: linear-gradient(90deg, var(--f0), var(--f1) 25%, var(--f2) 50%, var(--f3) 75%, var(--f4));
 }
 
 /* The column runs the full height of the page; what is in it stays pinned. */
@@ -46,33 +48,69 @@
   height: 100svh;
   display: flex;
   flex-direction: column;
-  padding: 40px clamp(32px, 4vw, 56px) 36px;
   overflow: hidden;
 }
 
-.roomStage {
-  flex: 1;
+.roomTop {
+  flex: none;
   display: flex;
   align-items: center;
-  justify-content: center;
-  min-height: 0;
-  padding-block: 32px;
+  justify-content: space-between;
+  gap: 16px;
+  height: 88px;
+  padding: 0 clamp(28px, 3.6vw, 64px);
+  font-size: 17px;
+}
+.roomTop a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+}
+.roomTop a + a {
+  display: none;
 }
 
 .roomCaption {
-  margin: 0 0 20px;
-  max-width: 30ch;
-  font-family: var(--font-display);
-  font-size: clamp(22px, 1.9vw, 28px);
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-  color: #f0ede6;
+  margin: clamp(8px, 3vh, 40px) 0 0;
+  padding: 0 clamp(28px, 3.6vw, 64px);
+  max-width: 17em;
+  font-size: clamp(28px, 2.5vw, 48px);
+  line-height: 1.14;
+  text-wrap: balance;
 }
 
-.roomFoot {
-  margin: 0;
-  font-size: 13px;
-  color: #8c8578;
+/* All five pieces, standing on the floor of the room. */
+.standing {
+  margin-top: auto;
+}
+.standing img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: none;
+  max-height: 62svh;
+  object-fit: cover;
+  object-position: 50% 0;
+  -webkit-mask-image: linear-gradient(#0000, #000 12%);
+  mask-image: linear-gradient(#0000, #000 12%);
+}
+.standing .floor {
+  height: clamp(0px, 6vh, 80px);
+}
+
+/* The maker's own page, as it fills in. */
+.preview {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  padding: clamp(16px, 3vh, 36px) 28px clamp(28px, 5vh, 56px);
+}
+.previewPhone {
+  height: 100%;
+  max-height: 720px;
+  aspect-ratio: 300 / 624;
 }
 
 /* ── The paper ────────────────────────────────────────────── */
@@ -89,11 +127,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  font-size: 15px;
-}
-
-.mobileMark {
-  display: none;
+  font-size: 16px;
 }
 
 .topLink {
@@ -109,7 +143,7 @@
 }
 .topAside a {
   color: var(--ink);
-  font-weight: 550;
+  font-weight: 400;
   text-decoration: none;
   margin-left: 6px;
 }
@@ -130,24 +164,22 @@
 
 .title {
   margin: 0;
-  font-family: var(--font-display);
   font-weight: 400;
-  font-size: clamp(34px, 3.4vw, 46px);
-  line-height: 1.04;
-  letter-spacing: -0.03em;
+  font-size: clamp(34px, 3.1vw, 54px);
+  line-height: 1.1;
   color: var(--ink);
 }
 
 .lead {
   margin: 14px 0 0;
-  font-size: 16px;
+  font-size: 17px;
   line-height: 1.6;
   color: var(--body);
-  max-width: 42ch;
+  max-width: 28em;
 }
 .lead strong {
   color: var(--ink-soft);
-  font-weight: 550;
+  font-weight: 400;
 }
 
 .form {
@@ -184,10 +216,8 @@
 }
 .legend {
   margin-bottom: 18px;
-  font-family: var(--font-display);
   font-size: 23px;
   line-height: 1.2;
-  letter-spacing: -0.015em;
   color: var(--ink);
 }
 .subLegend {
@@ -210,10 +240,9 @@
 }
 
 .label {
-  font-size: 14.5px;
-  font-weight: 550;
+  font-size: 16px;
+  font-weight: 400;
   color: var(--ink-soft);
-  letter-spacing: -0.005em;
 }
 .optional {
   font-weight: 400;
@@ -222,7 +251,7 @@
 
 .hint {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 15px;
   line-height: 1.5;
   color: var(--quiet);
 }
@@ -233,19 +262,18 @@
 
 .input {
   width: 100%;
-  height: 48px;
-  padding: 0 14px;
+  height: 54px;
+  padding: 0 16px;
   border: 1px solid var(--edge);
-  border-radius: 6px;
+  border-radius: 2px;
   background: var(--field);
   color: var(--ink);
   font: inherit;
-  font-size: 16px; /* 16px stops iOS zooming the page on focus */
-  letter-spacing: -0.005em;
+  font-size: 17px; /* 16px or more stops iOS zooming the page on focus */
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 .input::placeholder {
-  color: #9e9ea3;
+  color: #77716a;
 }
 .input:hover {
   border-color: var(--edge-hover);
@@ -253,7 +281,7 @@
 .input:focus {
   outline: none;
   border-color: var(--ink);
-  box-shadow: 0 0 0 3px rgba(184, 148, 93, 0.22);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mark) 22%, transparent);
 }
 .input[aria-invalid="true"] {
   border-color: var(--alert);
@@ -286,12 +314,12 @@
 
 .fieldError {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 15px;
   color: var(--alert);
 }
 .fieldOk {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 15px;
   color: var(--verified);
 }
 
@@ -310,7 +338,7 @@
   gap: 4px;
   padding: 14px 14px 15px;
   border: 1px solid var(--edge);
-  border-radius: 6px;
+  border-radius: 2px;
   background: var(--field);
   cursor: pointer;
   transition: border-color 0.15s, box-shadow 0.15s;
@@ -335,15 +363,15 @@
   box-shadow: inset 0 0 0 1px var(--ink);
 }
 .choice:has(input:focus-visible) {
-  box-shadow: inset 0 0 0 1px var(--ink), 0 0 0 3px rgba(184, 148, 93, 0.3);
+  box-shadow: inset 0 0 0 1px var(--ink), 0 0 0 3px color-mix(in srgb, var(--mark) 26%, transparent);
 }
 .choiceName {
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 18px;
+  font-weight: 400;
   color: var(--ink);
 }
 .choiceSub {
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.4;
   color: var(--quiet);
 }
@@ -369,22 +397,21 @@
   justify-content: center;
   gap: 10px;
   width: 100%;
-  height: 50px;
+  height: 54px;
   padding: 0 24px;
   border: 0;
-  border-radius: 6px;
-  background: var(--ink);
-  color: var(--paper);
+  border-radius: 2px;
+  background: var(--mark);
+  color: #fff;
   font: inherit;
-  font-size: 15.5px;
-  font-weight: 550;
-  letter-spacing: -0.008em;
+  font-size: 17px;
+  font-weight: 400;
   text-decoration: none;
   cursor: pointer;
   transition: background-color 0.15s;
 }
 .button:hover {
-  background: #2a2824;
+  background: color-mix(in srgb, var(--mark) 88%, #fff);
 }
 .button:focus-visible {
   outline: 2px solid var(--ink);
@@ -392,7 +419,7 @@
 }
 .button:disabled {
   cursor: not-allowed;
-  background: #4a4a4f;
+  background: color-mix(in srgb, var(--mark) 62%, #777);
 }
 .buttonAuto {
   width: auto;
@@ -417,7 +444,7 @@ button.textLink {
 }
 
 .quietLink {
-  font-size: 14px;
+  font-size: 16px;
   color: var(--body);
   text-decoration: none;
 }
@@ -429,7 +456,7 @@ button.textLink {
 
 .fine {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 15px;
   line-height: 1.6;
   color: var(--quiet);
 }
@@ -443,10 +470,11 @@ button.textLink {
   align-items: flex-start;
   margin: 0;
   padding: 12px 14px;
-  border-radius: 6px;
-  background: #f8eaea;
+  border-radius: 2px;
+  background: #fff;
+  box-shadow: inset 3px 0 0 var(--alert);
   color: var(--alert);
-  font-size: 14.5px;
+  font-size: 16px;
   line-height: 1.5;
 }
 .formError svg {
@@ -479,9 +507,10 @@ button.textLink {
   }
 }
 
-/* On a phone the certificate travels with the confirmation instead. */
-.inlineCertificate {
+/* On a phone the page travels with the confirmation instead. */
+.inlinePage {
   display: none;
+  width: 220px;
   margin-bottom: 32px;
 }
 
@@ -495,23 +524,43 @@ button.textLink {
 @media (max-width: 1023px) {
   .shell {
     grid-template-columns: minmax(0, 1fr);
+    align-content: start;
   }
-  .room {
-    display: none;
+  .roomInner {
+    position: static;
+    height: auto;
   }
-  .paper {
-    padding: 20px 20px 40px;
+  .roomTop {
+    height: 76px;
+    padding: 0 20px;
   }
-  .mobileMark {
+  .roomTop a + a {
     display: inline-flex;
   }
-  .backLink {
+  .roomCaption,
+  .preview,
+  .topbar {
     display: none;
   }
-  .content {
-    padding-block: 40px 24px;
+  .standing .floor {
+    height: 0;
   }
-  .inlineCertificate {
+  .standing img {
+    height: 24svh;
+    min-height: 150px;
+    object-position: 50% 78%;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .paper {
+    min-height: 0;
+    padding: 0 20px 40px;
+  }
+  .content {
+    margin: 0 auto;
+    padding-block: 36px 24px;
+  }
+  .inlinePage {
     display: block;
   }
 }

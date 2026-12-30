@@ -20,6 +20,8 @@ import tagGown from "./media/close-gown.jpg";
 import tagBook from "./media/close-book.jpg";
 
 import type { Way } from "./meeting";
+import type { Room } from "./rooms";
+import type { Walled } from "./walls";
 
 /** Part of a picture: how wide it is drawn against its frame, and which part shows. */
 export type Crop = { width: string; x: string; y: string };
@@ -29,9 +31,9 @@ export type Piece = {
   name: string;
   what: string;
   maker: string;
-  /** The wall behind the piece, and the colour that reads on it. */
-  house: string;
-  on: string;
+  /** The room its picture was made in, and the picture itself, for the colours along its edges. */
+  room: Room;
+  wall: Walled;
   image: StaticImageData;
   alt: string;
   /** The piece as its own page shows it, and as the small picture on its tab. */
@@ -58,11 +60,11 @@ export const PIECES = {
     name: "Harmattan",
     what: "Oil on linen, 2024",
     maker: "Ifeoma Bassey",
-    house: "#3d5788",
-    on: "#fff",
+    room: "blue",
+    wall: "painting",
     image: painting,
     alt: "A framed painting of a pale sun over red earth. Its engraved gold card stands in front of it.",
-    shot: { width: "250%", x: "9%", y: "21%" },
+    shot: { width: "250%", x: "3%", y: "5%" },
     thumb: { width: "340%", x: "13%", y: "30%" },
     headline: "Painted in nine days in Kano",
     why: "The artist put it on record, so there is no doubt whose it is. You can see where it has hung and who has lived with it.",
@@ -82,11 +84,11 @@ export const PIECES = {
     name: "The Satchel",
     what: "Tan calfskin, 2025",
     maker: "Calder & Eze",
-    house: "#ded2c0",
-    on: "#17201d",
+    room: "burgundy",
+    wall: "bag",
     image: bag,
-    alt: "A tan leather handbag with a gold clasp. Its engraved black metal card stands in front of it.",
-    shot: { width: "235%", x: "5%", y: "44%" },
+    alt: "A tan leather handbag with a gold clasp. Its engraved gold card stands in front of it.",
+    shot: { width: "252%", x: "3%", y: "6%" },
     thumb: { width: "340%", x: "10%", y: "45%" },
     headline: "Cut and stitched by one person",
     why: "The page names the person who made it, says where the leather came from and tells you how to look after it.",
@@ -105,8 +107,8 @@ export const PIECES = {
     name: "Emerald ring",
     what: "Yellow gold, 2024",
     maker: "Maison Lagos",
-    house: "#2a4f43",
-    on: "#fff",
+    room: "emerald",
+    wall: "ring",
     image: ring,
     alt: "An emerald ring in an open green box. Its engraved gold card stands in front of it.",
     shot: { width: "300%", x: "17%", y: "27%" },
@@ -128,12 +130,12 @@ export const PIECES = {
     name: "Evening gown",
     what: "Plum silk, 2023",
     maker: "Studio Halima",
-    house: "#c1ccd2",
-    on: "#17201d",
+    room: "saffron",
+    wall: "gown",
     image: gown,
     alt: "A plum silk evening gown on a stand. Its engraved silver card stands in front of it.",
-    shot: { width: "215%", x: "3%", y: "16%" },
-    thumb: { width: "340%", x: "8%", y: "20%" },
+    shot: { width: "250%", x: "3%", y: "2%" },
+    thumb: { width: "300%", x: "7%", y: "6%" },
     headline: "Made for one night in Abuja",
     why: "It has a second owner now. The page still tells them who made it, who it was made for and where it was first worn.",
     card: cardGown,
@@ -152,11 +154,11 @@ export const PIECES = {
     name: "The River Road",
     what: "First printing, 1962",
     maker: "Obi & Daughters",
-    house: "#96513e",
-    on: "#fff",
+    room: "rust",
+    wall: "book",
     image: book,
     alt: "A hardback book called The River Road. Its engraved black metal card stands in front of it.",
-    shot: { width: "250%", x: "11%", y: "25%" },
+    shot: { width: "262%", x: "6%", y: "10%" },
     thumb: { width: "340%", x: "16%", y: "25%" },
     headline: "One family kept it for 63 years",
     why: "An old book is worth more when you can show where it has been. The family, the year they bought it and the sale are all here.",
@@ -174,4 +176,5 @@ export const PIECES = {
 } satisfies Record<string, Piece>;
 
 export type PieceKey = keyof typeof PIECES;
-export const ORDER: PieceKey[] = ["painting", "bag", "ring", "gown", "book"];
+/** As they stand on the shelf, left to right. */
+export const ORDER: PieceKey[] = ["painting", "book", "gown", "ring", "bag"];

@@ -1,6 +1,7 @@
 import Image from "next/image";
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import type { Crop, Piece } from "./pieces";
+import { edges } from "./walls";
 import s from "./landing.module.css";
 
 /** Draws part of a picture the way a sized, positioned background would. */
@@ -12,11 +13,22 @@ export function Cropped({ image, crop, alt = "", sizes, className }: { image: Pi
   );
 }
 
-/** What a phone shows: whether it is real, who made it, its story, and where it has been. */
-export function PiecePage({ piece, bought, ref, newest }: { piece: Piece; bought?: string | null; ref?: Ref<HTMLElement>; newest?: Ref<HTMLLIElement> }) {
+export function Tick() {
   return (
-    <article className={s.leaf} ref={ref} aria-label={`The page for ${piece.name}`}>
+    <svg className={s.tick} viewBox="0 0 24 24" aria-hidden>
+      <circle cx="12" cy="12" r="12" fill="#e3be78" />
+      <path d="m7 12.4 3.4 3.4L17 9" fill="none" stroke="#1f1609" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** What a phone shows: whether it is real, who made it, its story, and where it has been. */
+export function PiecePage({ piece, bought, last, ref, newest, children }: { piece: Piece; bought?: string | null; /** Names the last owner differently. */ last?: string; ref?: Ref<HTMLElement>; newest?: Ref<HTMLLIElement>; children?: ReactNode }) {
+  const end = piece.history.length - 1;
+  return (
+    <article className={s.leaf} ref={ref} aria-label={`The page for ${piece.name}`} data-room={piece.room} style={edges(piece.wall)}>
       <p className={s.verdict}>
+        <Tick />
         <strong>Authentic</strong>
         <span>Made by {piece.maker}</span>
       </p>
@@ -27,9 +39,9 @@ export function PiecePage({ piece, bought, ref, newest }: { piece: Piece; bought
         <p className={s.story}>{piece.story}</p>
         <h4>Where it has been</h4>
         <ol>
-          {piece.history.map(([who, when]) => (
+          {piece.history.map(([who, when], i) => (
             <li key={who + when}>
-              <span>{who}</span>
+              <span>{i === end && last ? last : who}</span>
               <span>{when}</span>
             </li>
           ))}
@@ -40,7 +52,21 @@ export function PiecePage({ piece, bought, ref, newest }: { piece: Piece; bought
             </li>
           )}
         </ol>
+        {children}
       </div>
     </article>
+  );
+}
+
+/** A phone with the page of a piece on it. */
+export function Phone({ piece, last, className = "" }: { piece: Piece; last?: string; className?: string }) {
+  return (
+    <div className={`${s.stand} ${className}`} data-room={piece.room}>
+      <div className={s.shell}>
+        <div className={s.glass}>
+          <PiecePage piece={piece} last={last} />
+        </div>
+      </div>
+    </div>
   );
 }

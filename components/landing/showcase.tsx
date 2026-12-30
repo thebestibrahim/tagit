@@ -1,22 +1,39 @@
 "use client";
 
-import Image from "next/image";
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from "react";
+import Image, { getImageProps } from "next/image";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { flushSync } from "react-dom";
 import { TagitMarkGlyph } from "@/components/ui/TagitMarkGlyph";
 import type { DepthScene } from "./depth-scene";
 import { meet, type Cast, type Way } from "./meeting";
-import { Cropped, PiecePage } from "./piece-page";
+import { Cropped, PiecePage, Tick } from "./piece-page";
 import { ORDER, PIECES, type Piece, type PieceKey } from "./pieces";
+import { edges } from "./walls";
+import shelf from "./media/shelf.jpg";
+import shelfTall from "./media/shelf-tall.jpg";
 import s from "./landing.module.css";
 
+/** The piece someone sees if they scroll on without choosing. Its room is a different colour from the first screen. */
+const OPENS_ON: PieceKey = "gown";
 const EASE = "cubic-bezier(.55,0,.15,1)";
 const media = (query: string) => typeof window !== "undefined" && window.matchMedia(query).matches;
 const isCalm = () => media("(prefers-reduced-motion: reduce)");
 /** Same rule as the stylesheet: the picture, page and words sit one under the other. */
 const isStacked = () => media("(max-aspect-ratio: 29/20), (max-width: 1099px)");
 
-const colours = (piece: Piece) => ({ "--house": piece.house, "--on": piece.on }) as CSSProperties;
+/** All five pieces on one shelf: a row on wide screens, a group on narrow ones. */
+function Shelf() {
+  const alt = "A painting, a book, a gown, a ring in its box and a bag, standing together in a green room.";
+  const wide = getImageProps({ src: shelf, alt, quality: 90, sizes: "100vw" }).props;
+  const tall = getImageProps({ src: shelfTall, alt, quality: 90, sizes: "100vw", loading: "eager", fetchPriority: "high" }).props;
+  return (
+    <picture>
+      <source media="(min-aspect-ratio: 29/20) and (min-width: 1100px)" srcSet={wide.srcSet} sizes={wide.sizes} width={wide.width} height={wide.height} />
+      {/* eslint-disable-next-line jsx-a11y/alt-text -- alt comes with the spread props */}
+      <img {...tall} />
+    </picture>
+  );
+}
 
 /** The phone before anything has touched it. */
 function Shut({ ref }: { ref: Ref<SVGSVGElement> }) {
@@ -35,13 +52,12 @@ function Shut({ ref }: { ref: Ref<SVGSVGElement> }) {
  * goes to the tag.
  */
 export function Showcase({ children }: { children: ReactNode }) {
-  const [now, setNow] = useState<PieceKey>("ring");
+  const [now, setNow] = useState<PieceKey>(OPENS_ON);
   /** The month the visitor "bought" the piece, or null. */
   const [bought, setBought] = useState<string | null>(null);
   /** Pictures already asked for. They stay on the page so changing back is instant. */
-  const [loaded, setLoaded] = useState<PieceKey[]>(["ring"]);
+  const [loaded, setLoaded] = useState<PieceKey[]>([OPENS_ON]);
 
-  const windows = useRef<Partial<Record<PieceKey, HTMLButtonElement | null>>>({});
   const tabs = useRef<Partial<Record<PieceKey, HTMLButtonElement | null>>>({});
   const pictures = useRef<Partial<Record<PieceKey, HTMLImageElement | null>>>({});
   const stage = useRef<HTMLElement>(null);
@@ -118,36 +134,30 @@ export function Showcase({ children }: { children: ReactNode }) {
     play(key, PIECES[key].first, false);
   }
 
-  /** From the first screen: the chosen window grows into the full picture. */
+  /** From the first screen: its room dissolves into the room of the chosen piece. */
   function open(key: PieceKey) {
     met.current = true;
     const jump = () => {
       flushSync(() => show(key));
-      (isStacked() ? frame.current : stage.current)?.scrollIntoView({ behavior: "instant", block: "start" });
+      stage.current?.scrollIntoView({ behavior: "instant", block: "start" });
     };
     const settle = () => {
       play(key, PIECES[key].first, true);
       tabs.current[key]?.focus({ preventScroll: true });
     };
-    const from = windows.current[key]?.querySelector("img");
-    const to = frame.current;
     const home = phone.current;
-    if (isCalm() || !document.startViewTransition || !from || !to || !home) {
+    if (isCalm() || !document.startViewTransition || !home) {
       jump();
       settle();
       return;
     }
-    from.style.viewTransitionName = "piece";
-    home.style.visibility = "hidden";
+    if (!isStacked()) home.style.visibility = "hidden";
     const change = document.startViewTransition(async () => {
-      from.style.viewTransitionName = "";
       jump();
-      to.style.viewTransitionName = "piece";
       // The page is held still here, so never wait long for a slow connection.
       await Promise.race([pictures.current[key]?.decode().catch(() => {}), new Promise((done) => setTimeout(done, 700))]);
     });
     change.finished.finally(() => {
-      to.style.viewTransitionName = "";
       home.style.visibility = "";
       settle();
     });
@@ -181,7 +191,7 @@ export function Showcase({ children }: { children: ReactNode }) {
       ([entry]) => {
         if (entry.isIntersecting && !met.current) {
           met.current = true;
-          play("ring", PIECES.ring.first, true);
+          play(OPENS_ON, PIECES[OPENS_ON].first, true);
         }
         if (met.current) arrive.disconnect();
       },
@@ -235,24 +245,40 @@ export function Showcase({ children }: { children: ReactNode }) {
 
   const lastOwner = piece.history[piece.history.length - 1][0];
 
+  const explain = bought
+    ? `The owner confirms it, you accept, and you are added after ${lastOwner === "Private owner" ? "the last owner" : lastOwner}. Everything before you stays on the page.`
+    : null;
+  const passOn = (
+    <button className={s.button} type="button" onClick={pass}>
+      {bought ? "Go back" : "See it change hands"}
+    </button>
+  );
+
   return (
     <>
-      <section className={s.room} aria-label="Choose a piece">
-        {children}
-        {ORDER.map((key) => {
-          const p: Piece = PIECES[key];
-          return (
-            <button key={key} type="button" className={s.window} style={colours(p)} ref={(el) => { windows.current[key] = el; }} onClick={() => open(key)} onPointerEnter={() => warm(key)} onFocus={() => warm(key)}>
-              <span className={s.pane}>
-                <Image src={p.image} alt={p.alt} quality={90} loading="eager" fetchPriority={key === "ring" ? "high" : undefined} sizes="(max-width: 699px) 92vw, (max-width: 1099px) 90vw, 54vw" />
-              </span>
-              <span className={s.name}>{p.label}</span>
-            </button>
-          );
-        })}
+      <section className={s.hero} style={{ ...edges("shelf"), ...edges("shelf-tall", "tall-") }} aria-label="Choose a piece">
+        <div className={s.intro}>{children}</div>
+        <div className={s.shelf}>
+          <Shelf />
+          <div className={s.picks}>
+            {ORDER.map((key) => (
+              <button key={key} type="button" data-piece={key} onClick={() => open(key)} onPointerEnter={() => warm(key)} onFocus={() => warm(key)}>
+                <span>{PIECES[key].label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
       </section>
 
-      <section className={s.stage} id="pieces" ref={stage} style={colours(piece)} aria-label="The piece and its page">
+      <section className={s.stage} id="pieces" ref={stage} data-room={piece.room} style={edges(now)} aria-label="The piece and its page">
+        <div className={s.tabs} role="group" aria-label="Choose another piece" onKeyDown={onKeyDown}>
+          {ORDER.map((key) => (
+            <button key={key} type="button" aria-pressed={key === now} ref={(el) => { tabs.current[key] = el; }} onClick={() => choose(key)} onPointerEnter={() => warm(key)} onFocus={() => warm(key)}>
+              {PIECES[key].label}
+            </button>
+          ))}
+        </div>
+
         <div className={s.picture} ref={frame}>
           <div className={s.wall}>
             <Image key={now} src={piece.image} alt="" fill sizes="(max-width: 1099px) 120px, 640px" />
@@ -267,13 +293,13 @@ export function Showcase({ children }: { children: ReactNode }) {
                 alt={key === now ? PIECES[key].alt : ""}
                 aria-hidden={key !== now}
                 data-now={key === now || undefined}
-                loading={key === "ring" ? "lazy" : "eager"}
-                sizes="100vw"
+                loading={key === OPENS_ON ? "lazy" : "eager"}
+                sizes="(max-width: 1099px) 118vw, 80vw"
               />
             ))}
             <canvas ref={canvas} aria-hidden />
             <div className={s.drawn}>
-              <Image key={now} ref={stand} className={s.bare} src={piece.stand} alt="" quality={90} sizes="(max-width: 1099px) 70vw, 58vw" />
+              <Image key={now} ref={stand} className={s.bare} src={piece.stand} alt="" quality={90} sizes="(max-width: 1099px) 70vw, 46vw" />
             </div>
           </div>
           <div className={s.near} ref={near} data-on={close || undefined}>
@@ -285,9 +311,9 @@ export function Showcase({ children }: { children: ReactNode }) {
               <div className={s.glass}>
                 <Shut ref={handMark} />
                 <div className={s.peek} ref={handLeaf}>
+                  <Tick />
                   <strong>Authentic</strong>
                   <Cropped className={s.shot} image={piece.image} crop={piece.thumb} sizes="400px" />
-                  <i /><i /><i />
                 </div>
               </div>
             </div>
@@ -297,11 +323,10 @@ export function Showcase({ children }: { children: ReactNode }) {
         <div className={s.lower}>
           <div className={s.tell}>
             <h2 aria-live="polite">{bought ? "Now it is yours" : piece.headline}</h2>
-            <p aria-live="polite">
-              {bought
-                ? `The owner confirms it, you accept, and you are added after ${lastOwner === "Private owner" ? "the last owner" : lastOwner}. Everything before you stays on the page.`
-                : piece.why}
-            </p>
+            <div className={s.why}>
+              <p aria-live="polite">{explain ?? piece.why}</p>
+              {passOn}
+            </div>
             <div className={s.way}>
               <p>{piece.tag ? "Two ways to open its page" : "Too small for a tag, so it has a card"}</p>
               {piece.tag && (
@@ -317,16 +342,19 @@ export function Showcase({ children }: { children: ReactNode }) {
                 <span>The card beside it</span>
               </button>
             </div>
-            <button className={s.button} type="button" onClick={pass}>
-              {bought ? "Go back" : "See it change hands"}
-            </button>
           </div>
 
           <div className={s.phone} ref={phone}>
             <div className={s.shell} ref={shell}>
               <div className={s.glass}>
                 <Shut ref={mark} />
-                <PiecePage piece={piece} bought={bought} ref={leaf} newest={newest} />
+                <PiecePage piece={piece} bought={bought} ref={leaf} newest={newest}>
+                  {/* On narrow screens the page is laid out in full, and the button belongs to its list of owners. */}
+                  <div className={s.passHere}>
+                    {explain && <p>{explain}</p>}
+                    {passOn}
+                  </div>
+                </PiecePage>
               </div>
             </div>
           </div>
@@ -335,18 +363,6 @@ export function Showcase({ children }: { children: ReactNode }) {
         <div className={s.courier} ref={card} aria-hidden>
           <i ref={shade} />
           <Image key={now} src={piece.card} alt="" quality={90} sizes="(max-width: 1099px) 170px, 380px" />
-        </div>
-
-        <div className={s.tabs} role="group" aria-label="Choose another piece" onKeyDown={onKeyDown}>
-          {ORDER.map((key) => {
-            const p: Piece = PIECES[key];
-            return (
-              <button key={key} type="button" style={colours(p)} aria-pressed={key === now} ref={(el) => { tabs.current[key] = el; }} onClick={() => choose(key)} onPointerEnter={() => warm(key)} onFocus={() => warm(key)}>
-                <Cropped className={s.thumb} image={p.image} crop={p.thumb} sizes="280px" />
-                <span>{p.label}</span>
-              </button>
-            );
-          })}
         </div>
       </section>
     </>

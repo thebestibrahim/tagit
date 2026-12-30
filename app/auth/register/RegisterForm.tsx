@@ -5,7 +5,7 @@ import Link from "next/link";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { EASE } from "@/components/landing/styles";
 import { AuthShell, AuthTitle, AuthLead, Field, FieldGroup, FormError, SubmitButton, authStyles as s } from "@/components/auth/auth-chrome";
-import { ApplicationCertificate, type Industry } from "@/components/auth/certificate";
+import { FirstPage, type Industry } from "@/components/auth/first-page";
 
 const INDUSTRIES: { value: Exclude<Industry, "">; label: string; sub: string }[] = [
   { value: "fashion", label: "Fashion", sub: "Garments, accessories, leather goods" },
@@ -63,29 +63,29 @@ export default function RegisterForm() {
     }
   }
 
-  const certificate = <ApplicationCertificate house={form.name} industry={form.industry} submitted={done} />;
+  const page = <FirstPage house={form.name} industry={form.industry} />;
   const enter = reduce ? { initial: false as const } : { initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.5, ease: EASE } };
 
   return (
     <AuthShell
-      room={certificate}
-      caption="The certificate your customers hold after one tap. This one has your name on it."
-      wide
-      aside={
-        <>
-          <span className={s.topAsideLead}>Already approved?</span>
-          <Link href="/auth/login">Sign in</Link>
-        </>
+      paint="blue"
+      room={
+        <div className={s.preview}>
+          <div className={s.previewPhone}>{page}</div>
+        </div>
       }
+      caption="The page your first piece could have"
+      wide
+      other={{ lead: "Already approved?", href: "/auth/login", label: "Sign in" }}
     >
       <AnimatePresence mode="wait" initial={false}>
         {done ? (
           <motion.div key="done" {...enter}>
-            <div className={s.inlineCertificate}>{certificate}</div>
+            <div className={s.inlinePage}>{page}</div>
             <AuthTitle>Application received</AuthTitle>
             <AuthLead>
               We&apos;re reviewing <strong>{form.name}</strong> now. You&apos;ll hear from us at <strong>{form.email}</strong>{" "}
-              within 24 hours. Once you&apos;re approved, sign in with the password you just chose to start issuing certificates.
+              within 24 hours. Once you&apos;re approved, sign in with the password you just chose to add your first piece.
             </AuthLead>
             <div className={s.actions}>
               <Link href="/auth/login" className={`${s.button} ${s.buttonAuto}`}>
