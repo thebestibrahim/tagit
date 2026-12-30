@@ -9,11 +9,6 @@ import cardBag from "./media/card-bag.webp";
 import cardRing from "./media/card-ring.webp";
 import cardGown from "./media/card-gown.webp";
 import cardBook from "./media/card-book.webp";
-import standPainting from "./media/stand-painting.webp";
-import standBag from "./media/stand-bag.webp";
-import standRing from "./media/stand-ring.webp";
-import standGown from "./media/stand-gown.webp";
-import standBook from "./media/stand-book.webp";
 import tagPainting from "./media/close-painting.jpg";
 import tagBag from "./media/close-bag.jpg";
 import tagGown from "./media/close-gown.jpg";
@@ -41,9 +36,8 @@ export type Piece = {
   thumb: Crop;
   headline: string;
   why: string;
-  /** Its card on its own, and the stand once the card has been lifted off it. */
+  /** Its card on its own. */
   card: StaticImageData;
-  stand: StaticImageData;
   /** Its tag, seen up close, and where it falls in that picture. Small things only have a card. */
   tag?: { image: StaticImageData; alt: string; label: string; spot: [number, number]; thumb: Crop };
   /** Which of the two is shown first. */
@@ -69,7 +63,6 @@ export const PIECES = {
     headline: "Painted in nine days in Kano",
     why: "The artist put it on record, so there is no doubt whose it is. You can see where it has hung and who has lived with it.",
     card: cardPainting,
-    stand: standPainting,
     tag: { image: tagPainting, alt: "A small gold tag on the back of the canvas, beside the gallery’s label.", label: "The tag on the back", spot: [0.43, 0.4825], thumb: { width: "500%", x: "41%", y: "47%" } },
     first: "card",
     story: "I painted the sun as it looks through the dust in January, nine mornings in a row.",
@@ -93,7 +86,6 @@ export const PIECES = {
     headline: "Cut and stitched by one person",
     why: "The page names the person who made it, says where the leather came from and tells you how to look after it.",
     card: cardBag,
-    stand: standBag,
     tag: { image: tagBag, alt: "A small gold tag stitched into the leather, above the name Calder & Eze.", label: "The tag inside", spot: [0.359, 0.495], thumb: { width: "500%", x: "32%", y: "49%" } },
     first: "tag",
     story: "Amara Obi cut and stitched this bag alone, over three days. The leather is from Kano.",
@@ -116,7 +108,6 @@ export const PIECES = {
     headline: "The emerald is older than the ring",
     why: "Adaeze Okonkwo’s mother wore it first. A detail like that is easily lost when a piece changes hands. Here it stays with the ring.",
     card: cardRing,
-    stand: standRing,
     first: "card",
     story: "The stone comes from a ring Adaeze’s mother wore for thirty years. We set it again in yellow gold.",
     history: [
@@ -139,7 +130,6 @@ export const PIECES = {
     headline: "Made for one night in Abuja",
     why: "It has a second owner now. The page still tells them who made it, who it was made for and where it was first worn.",
     card: cardGown,
-    stand: standGown,
     tag: { image: tagGown, alt: "A small tag sewn into the lining, beneath the maker’s label.", label: "The tag in the lining", spot: [0.4245, 0.549], thumb: { width: "500%", x: "41%", y: "58%" } },
     first: "tag",
     story: "Cut for Sade Cole to wear to a wedding in Abuja. Eleven metres of silk, pleated by hand.",
@@ -163,7 +153,6 @@ export const PIECES = {
     headline: "One family kept it for 63 years",
     why: "An old book is worth more when you can show where it has been. The family, the year they bought it and the sale are all here.",
     card: cardBook,
-    stand: standBook,
     tag: { image: tagBook, alt: "A small gold tag inside the front cover.", label: "The tag in the cover", spot: [0.473, 0.587], thumb: { width: "500%", x: "47%", y: "64%" } },
     first: "tag",
     story: "Bought new in Ibadan in 1962, and kept on the same shelf until the house was sold.",
@@ -176,5 +165,5 @@ export const PIECES = {
 } satisfies Record<string, Piece>;
 
 export type PieceKey = keyof typeof PIECES;
-/** As they stand on the shelf, left to right. */
+/** As they stand in the room, left to right. */
 export const ORDER: PieceKey[] = ["painting", "book", "gown", "ring", "bag"];

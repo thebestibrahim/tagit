@@ -12,8 +12,8 @@ const SHAPE = 16 / 9;
 /** A bank card's height against its width, and its width against a phone's. */
 const CARD = 0.6308;
 const ACROSS = 1.08;
-/** The pictures are drawn a touch large, from this point, so their depth has room to move. */
-const DRAWN = { scale: 1.02, x: 0.01, y: 0.75 };
+/** Which part of the close view shows when its space is another shape, on wide and narrow screens. The stylesheet says the same. */
+const LOOK: Record<"wide" | "narrow", Point> = { wide: [0.42, 0.5], narrow: [0.56, 0.5] };
 const EASE = "cubic-bezier(.55,0,.15,1)";
 
 /** Lays a w by h box over any four corners. */
@@ -52,8 +52,10 @@ function flight(from: Point[], to: Point[], start: number, end: number, size: [n
 export type Cast = {
   stage: HTMLElement;
   frame: HTMLElement;
-  /** The picture of the whole piece. */
+  /** The picture the card was drawn in, so its corners are known. */
   set: HTMLElement;
+  /** The room, which comes closer when the phone goes to the tag. */
+  world: HTMLElement;
   /** Where the phone stands, the phone itself, its mark and its screen. */
   home: HTMLElement;
   body: HTMLElement;
@@ -61,18 +63,19 @@ export type Cast = {
   page: HTMLElement;
   /** The page in full. On narrow screens it lies under the picture, outside the phone. */
   sheet: HTMLElement;
-  /** The loose card, its shadow, and the stand without it. */
+  /** The loose card, its shadow, the card on its stand, and the stand without it. */
   card: HTMLElement;
   shade: HTMLElement;
+  seat: HTMLElement;
   empty: HTMLElement;
   /** The close view of the tag, and the ring that shows it has been read. */
   close: HTMLElement;
   ring: HTMLElement;
 };
 
-export function meet(way: Way, cast: Cast, options: { arriving: boolean; small: boolean; spot?: Point }): Animation[] {
-  const { stage, frame, set, home, body, mark, page, sheet, card, shade, empty, close, ring } = cast;
-  const { arriving, small, spot } = options;
+export function meet(way: Way, cast: Cast, options: { small: boolean; spot?: Point }): Animation[] {
+  const { stage, frame, set, world, home, body, mark, page, sheet, card, shade, seat: seated, empty, close, ring } = cast;
+  const { small, spot } = options;
   const origin = stage.getBoundingClientRect();
   const box = (el: HTMLElement): Box => {
     const r = el.getBoundingClientRect();
@@ -84,7 +87,6 @@ export function meet(way: Way, cast: Cast, options: { arriving: boolean; small: 
   const at = (ms: number) => ms / total;
   const running: Animation[] = [];
   const play = (el: Element, frames: Keyframe[]) => running.push(el.animate(frames, { duration: total, fill: "backwards" }));
-  const away = arriving ? "translate(24px, 125%)" : "none";
 
   const read = (ms: number, from: string) => {
     play(page, [
@@ -97,11 +99,8 @@ export function meet(way: Way, cast: Cast, options: { arriving: boolean; small: 
   };
 
   if (way === "card") {
-    const wide = view.h * SHAPE;
-    const seat = SEAT.map(([u, v]): Point => [
-      view.x + ((u - DRAWN.x) * DRAWN.scale + DRAWN.x) * wide,
-      view.y + ((v - DRAWN.y) * DRAWN.scale + DRAWN.y) * view.h,
-    ]);
+    const drawn = box(set);
+    const seat = SEAT.map(([u, v]): Point => [drawn.x + u * drawn.w, drawn.y + v * drawn.h]);
     // Phones read at the top, so that is where the card is laid.
     const [w, h] = [phone.w * ACROSS, phone.w * ACROSS * CARD];
     const turn = (-4 * Math.PI) / 180;
@@ -110,7 +109,7 @@ export function meet(way: Way, cast: Cast, options: { arriving: boolean; small: 
       return [phone.x + phone.w / 2 + x * Math.cos(turn) - y * Math.sin(turn), phone.y + phone.h * 0.25 + x * Math.sin(turn) + y * Math.cos(turn)];
     });
     const size: [number, number] = [card.offsetWidth, card.offsetHeight];
-    const rise = view.h * 0.12;
+    const rise = drawn.h * 0.12;
     const sitting = lay(...size, seat);
     play(card, [
       { transform: sitting, opacity: 0, offset: 0 },
@@ -129,6 +128,15 @@ export function meet(way: Way, cast: Cast, options: { arriving: boolean; small: 
       { opacity: 0, offset: at(3000) },
       { opacity: 0 },
     ]);
+    // The card on its stand goes as the loose one lifts off it, and is back before that one leaves.
+    play(seated, [
+      { opacity: 1 },
+      { opacity: 1, offset: at(280) },
+      { opacity: 0, offset: at(380) },
+      { opacity: 0, offset: at(2900) },
+      { opacity: 1, offset: at(3000) },
+      { opacity: 1 },
+    ]);
     play(shade, [
       { opacity: 0 },
       { opacity: 0, offset: at(380) },
@@ -140,8 +148,7 @@ export function meet(way: Way, cast: Cast, options: { arriving: boolean; small: 
       { opacity: 0 },
     ]);
     play(body, [
-      { transform: away, easing: EASE },
-      { transform: "none", offset: at(760) },
+      { transform: "none" },
       { transform: "none", offset: at(1380), easing: "ease-out" },
       { transform: "translateY(0.7%)", offset: at(1450), easing: "ease-in-out" },
       { transform: "none", offset: at(1700) },
@@ -155,7 +162,8 @@ export function meet(way: Way, cast: Cast, options: { arriving: boolean; small: 
   const [u, v] = spot ?? [0.4, 0.5];
   const tall = view.w / view.h < SHAPE;
   const [w, h] = tall ? [view.h * SHAPE, view.h] : [view.w, view.w / SHAPE];
-  const tag: Point = [(view.w - w) * 0.2 + u * w, (view.h - h) * 0.56 + v * h];
+  const look = LOOK[small ? "narrow" : "wide"];
+  const tag: Point = [(view.w - w) * look[0] + u * w, (view.h - h) * look[1] + v * h];
   const reach = w * 0.062;
   ring.style.cssText = `left:${tag[0]}px;top:${tag[1]}px;width:${reach * 2}px`;
 
@@ -167,14 +175,14 @@ export function meet(way: Way, cast: Cast, options: { arriving: boolean; small: 
   const middle: Point = [corner[0] + (pw / 2) * Math.cos(lean) - (ph / 2) * Math.sin(lean), corner[1] + (pw / 2) * Math.sin(lean) + (ph / 2) * Math.cos(lean)];
   const there = `translate(${middle[0] - phone.x - phone.w / 2}px, ${middle[1] - phone.y - phone.h / 2}px) rotate(-8deg) scale(${scale})`;
   play(body, [
-    { transform: away, easing: EASE },
-    { transform: "translate(0px, 0px) rotate(0deg) scale(1)", offset: at(720), easing: EASE },
+    { transform: "translate(0px, 0px) rotate(0deg) scale(1)" },
+    { transform: "translate(0px, 0px) rotate(0deg) scale(1)", offset: at(420), easing: EASE },
     { transform: there, offset: at(1700) },
     { transform: there, offset: at(3050), easing: EASE },
     { transform: "translate(0px, 0px) rotate(0deg) scale(1)", offset: at(4000) },
     { transform: "none" },
   ]);
-  play(set, [
+  play(world, [
     { transform: "none", easing: EASE },
     { transform: "scale(1.5)", offset: at(900) },
     { transform: "scale(1.5)", offset: at(3150), easing: EASE },
