@@ -206,7 +206,7 @@ export default function BackgroundDialog({
           </div>
         )}
 
-        <div className="flex items-center justify-center" style={choosing ? { height: "min(44dvh, 400px)" } : undefined}>
+        <div className="flex items-center justify-center" style={choosing ? { height: "min(44dvh, 400px, 100vw - 80px)" } : undefined}>
           <div
             className="relative overflow-hidden"
             style={{
@@ -265,7 +265,7 @@ export default function BackgroundDialog({
               <p id="bg-color" className="mb-2 text-body-sm font-medium" style={{ color: "var(--color-charcoal)" }}>
                 Colour <span className="font-normal" style={{ color: "var(--color-slate)" }}>{COLORS.find((c) => c.color === look.color)?.name ?? "Your own"}</span>
               </p>
-              <div role="radiogroup" aria-labelledby="bg-color" className="flex flex-wrap gap-2">
+              <div role="radiogroup" aria-labelledby="bg-color" className="grid w-fit grid-cols-5 gap-2.5">
                 {COLORS.map(({ name, color }) => (
                   <button
                     key={color}
