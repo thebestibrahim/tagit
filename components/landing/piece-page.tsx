@@ -34,10 +34,10 @@ export function PiecePage({ piece, bought, last, ref, newest, children }: { piec
       </p>
       <Cropped className={s.shot} image={piece.image} crop={piece.shot} sizes="900px" />
       <div className={s.inside}>
-        <h3>{piece.name}</h3>
+        <p className={s.name}>{piece.name}</p>
         <p className={s.what}>{piece.what}</p>
         <p className={s.story}>{piece.story}</p>
-        <h4>Where it has been</h4>
+        <p className={s.where}>Where it has been</p>
         <ol>
           {piece.history.map(([who, when], i) => (
             <li key={who + when}>

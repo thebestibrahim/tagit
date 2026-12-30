@@ -301,7 +301,8 @@
 
 /* ---- The chosen piece, its story and its page: one room, no frames ---- */
 .stage {
-  --high: clamp(660px, 100svh, 64vw);
+  /* Never so short that the words run past its end: narrower screens wrap more, so they need more height. */
+  --high: max(660px, 1040px - 26vw, min(100svh, 64vw));
   --top: clamp(72px, 9.4vh, 104px);
   --pic: calc(var(--high) * 0.57);
   /* The phone stands in front of the picture and past its lower edge. */
@@ -634,7 +635,8 @@
   flex: none;
   padding: 5cqw 6cqw 6cqw;
 }
-.leaf h3 {
+.leaf .name {
+  letter-spacing: -0.012em;
   font-size: 7.4cqw;
   line-height: 1.1;
 }
@@ -644,7 +646,8 @@
 .leaf .story {
   margin-top: 2.2cqw;
 }
-.leaf h4 {
+.leaf .where {
+  letter-spacing: -0.012em;
   margin: 4cqw 0 1.6cqw;
   font-size: 5.2cqw;
   line-height: 1.2;
@@ -1552,13 +1555,13 @@
   .phone .inside {
     padding: 22px clamp(20px, 3.4vw, 36px) clamp(20px, 3.4vw, 36px);
   }
-  .phone .leaf h3 {
+  .phone .leaf .name {
     font-size: 25px;
   }
   .phone .leaf .story {
     margin-top: 12px;
   }
-  .phone .leaf h4 {
+  .phone .leaf .where {
     font-size: 20px;
     margin: 24px 0 8px;
   }
