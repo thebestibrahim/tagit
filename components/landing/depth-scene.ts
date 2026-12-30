@@ -21,7 +21,12 @@ const FRAGMENT = "precision mediump float;varying vec2 v;uniform sampler2D t;uni
 
 type Model = { depth: Depth; texture: WebGLTexture; vertices: WebGLBuffer; indices: WebGLBuffer; count: number };
 
-export type DepthScene = { show: (key: PieceKey, image: HTMLImageElement) => void; destroy: () => void };
+export type DepthScene = {
+  show: (key: PieceKey, image: HTMLImageElement) => void;
+  /** Keeps the view straight on, so a loose card can leave from exactly where it stands. */
+  hold: (still: boolean) => void;
+  destroy: () => void;
+};
 
 export function createDepthScene(canvas: HTMLCanvasElement): DepthScene | null {
   const context = canvas.getContext("webgl", { antialias: true, alpha: true });
@@ -57,6 +62,7 @@ export function createDepthScene(canvas: HTMLCanvasElement): DepthScene | null {
   let mix = 1;
   let aim = [0, 0];
   const at = [0, 0];
+  let held = false;
   let visible = false;
   let stopped = false;
   let last = 0;
@@ -153,9 +159,9 @@ export function createDepthScene(canvas: HTMLCanvasElement): DepthScene | null {
       canvas.height = H;
     }
     const drift = Math.sin(ms / 2600) * 0.3;
-    const follow = 1 - Math.exp(-dt * 3);
-    at[0] += (aim[0] + drift - at[0]) * follow;
-    at[1] += (aim[1] - at[1]) * follow;
+    const follow = 1 - Math.exp(-dt * (held ? 18 : 3));
+    at[0] += ((held ? 0 : aim[0] + drift) - at[0]) * follow;
+    at[1] += ((held ? 0 : aim[1]) - at[1]) * follow;
     mix = Math.min(1, mix + dt * 2.2);
     gl.viewport(0, 0, W, H);
     gl.clearColor(0, 0, 0, 0);
@@ -207,6 +213,9 @@ export function createDepthScene(canvas: HTMLCanvasElement): DepthScene | null {
 
   return {
     show,
+    hold(still) {
+      held = still;
+    },
     destroy() {
       stopped = true;
       cancelAnimationFrame(raf);

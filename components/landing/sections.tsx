@@ -3,6 +3,7 @@ import Link from "next/link";
 import { MetalCards } from "./metal-cards";
 import { PiecePage } from "./piece-page";
 import { PIECES } from "./pieces";
+import closeGown from "./media/close-gown.jpg";
 import tagBag from "./media/tag-bag.jpg";
 import tagBook from "./media/tag-book.jpg";
 import tagGown from "./media/tag-gown.jpg";
@@ -17,7 +18,7 @@ export function HowToBeSure() {
     <section className={s.sure} id="sure">
       <div className={s.sureWords}>
         <h2 className={s.big}>How to be sure before you buy</h2>
-        <p>Hold your phone to the piece and look for three things.</p>
+        <p>Open the page of the piece and look for three things.</p>
         {/* The page itself, so the three things can be found on it. */}
         <div className={s.example}>
           <div className={s.stand}>
@@ -31,7 +32,7 @@ export function HowToBeSure() {
       </div>
       <ol className={s.checks}>
         <li>
-          <Image src={PIECES.gown.image} alt="A plum silk gown with its silver card beside it." quality={90} sizes="(max-width: 1099px) 100vw, 64vw" />
+          <Image src={closeGown} alt="The lining of a plum gown, with a small tag sewn beneath the maker’s label." quality={90} sizes="(max-width: 1099px) 100vw, 64vw" />
           <div>
             <h3>It says Authentic</h3>
             <p>That is the first word on the page. It means the piece is on record here, and the maker put it there.</p>
@@ -52,8 +53,8 @@ export function HowToBeSure() {
 
 const TAGS = [
   { image: tagBag, alt: "A small gold tag stitched to tan leather, above the name Calder & Eze.", label: "Sewn into a bag" },
-  { image: tagGown, alt: "A small square tag sewn beneath a gown's woven label.", label: "In the lining of a gown" },
-  { image: tagPainting, alt: "A small gold tag on the back of a canvas, beside the gallery's label.", label: "On the back of a painting" },
+  { image: tagGown, alt: "A small square tag sewn beneath a gown’s woven label.", label: "In the lining of a gown" },
+  { image: tagPainting, alt: "A small gold tag on the back of a canvas, beside the gallery’s label.", label: "On the back of a painting" },
   { image: tagBook, alt: "A small gold tag inside the front cover of a book.", label: "Inside the cover of a book" },
 ];
 
@@ -84,7 +85,7 @@ const MAKERS = [
 ];
 const OWNERS = [
   ["You can show it is real", "Who made it, and when, is there for anyone you want to show."],
-  ["Your name is your choice", "Put it on the page, or have the page say \"Private owner\"."],
+  ["Your name is your choice", "Put it on the page, or have the page say “Private owner”."],
   ["The story goes with it", "Sell it or give it away, and the next owner is added after you."],
 ];
 
@@ -115,11 +116,11 @@ export function MakersAndOwners() {
         <img {...rest} />
       </picture>
       <div className={s.makers}>
-        <h2>For the people who make them</h2>
+        <h2>For makers</h2>
         <Reasons items={MAKERS} />
       </div>
       <div className={s.owners}>
-        <h2>For the people who own them</h2>
+        <h2>For owners</h2>
         <Reasons items={OWNERS} />
       </div>
     </section>
@@ -127,7 +128,7 @@ export function MakersAndOwners() {
 }
 
 const QUESTIONS = [
-  ["Do I have to download anything?", "No. Hold your phone to the tag or the card and the page opens by itself."],
+  ["Do I have to download anything?", "No. Hold your phone to the tag, or lay the card on your phone, and the page opens by itself."],
   ["Will my phone work?", "iPhones from 2018 onwards do, and so do most Android phones."],
   ["What does it cost?", "Nothing, if you own a piece or are thinking of buying one. Makers pay for the pieces they make."],
   ["What if the tag or card is lost?", "The story is not lost with it. We keep the record, so write to the maker or to us."],
@@ -151,12 +152,12 @@ export function Closing() {
       </div>
       <div className={s.apply}>
         <Image src={tagBag} alt="" quality={90} sizes="(max-width: 1099px) 100vw, 36vw" />
-        <h2 className={s.big}>If you make things worth keeping, put them on record</h2>
+        <h2>If you make things worth keeping, put them on record</h2>
         <div>
           <p>
             We are taking on our first makers. Tell us what you make and how many in a year, and we will send you a price. We reply within 24 hours.
           </p>
-          <Link className={s.button} href="/auth/register">Apply for access</Link>
+          <Link className={s.button} href="/auth/register">Apply as a maker</Link>
           <p className={s.write}>
             Or write to <a href="mailto:business@tagitlux.com">business@tagitlux.com</a>
           </p>

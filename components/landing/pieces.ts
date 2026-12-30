@@ -4,10 +4,22 @@ import bag from "./media/bag.jpg";
 import ring from "./media/ring.jpg";
 import gown from "./media/gown.jpg";
 import book from "./media/book.jpg";
-import tagPainting from "./media/tag-painting.jpg";
-import tagBag from "./media/tag-bag.jpg";
-import tagGown from "./media/tag-gown.jpg";
-import tagBook from "./media/tag-book.jpg";
+import cardPainting from "./media/card-painting.webp";
+import cardBag from "./media/card-bag.webp";
+import cardRing from "./media/card-ring.webp";
+import cardGown from "./media/card-gown.webp";
+import cardBook from "./media/card-book.webp";
+import standPainting from "./media/stand-painting.webp";
+import standBag from "./media/stand-bag.webp";
+import standRing from "./media/stand-ring.webp";
+import standGown from "./media/stand-gown.webp";
+import standBook from "./media/stand-book.webp";
+import tagPainting from "./media/close-painting.jpg";
+import tagBag from "./media/close-bag.jpg";
+import tagGown from "./media/close-gown.jpg";
+import tagBook from "./media/close-book.jpg";
+
+import type { Way } from "./meeting";
 
 /** Part of a picture: how wide it is drawn against its frame, and which part shows. */
 export type Crop = { width: string; x: string; y: string };
@@ -27,9 +39,13 @@ export type Piece = {
   thumb: Crop;
   headline: string;
   why: string;
-  /** Where its tag is, or why it has a card instead. */
-  way: string;
-  close: { image: StaticImageData; crop: Crop; alt: string };
+  /** Its card on its own, and the stand once the card has been lifted off it. */
+  card: StaticImageData;
+  stand: StaticImageData;
+  /** Its tag, seen up close, and where it falls in that picture. Small things only have a card. */
+  tag?: { image: StaticImageData; alt: string; label: string; spot: [number, number]; thumb: Crop };
+  /** Which of the two is shown first. */
+  first: Way;
   /** What the page says, in the maker's words. */
   story: string;
   history: [string, string][];
@@ -50,8 +66,10 @@ export const PIECES = {
     thumb: { width: "340%", x: "13%", y: "30%" },
     headline: "Painted in nine days in Kano",
     why: "The artist put it on record, so there is no doubt whose it is. You can see where it has hung and who has lived with it.",
-    way: "Its tag is on the back, and this card goes with it.",
-    close: { image: tagPainting, crop: { width: "500%", x: "70%", y: "48%" }, alt: "A small gold tag on the back of the canvas." },
+    card: cardPainting,
+    stand: standPainting,
+    tag: { image: tagPainting, alt: "A small gold tag on the back of the canvas, beside the gallery’s label.", label: "The tag on the back", spot: [0.43, 0.4825], thumb: { width: "500%", x: "41%", y: "47%" } },
+    first: "card",
     story: "I painted the sun as it looks through the dust in January, nine mornings in a row.",
     history: [
       ["Painted in Kano", "January 2024"],
@@ -72,8 +90,10 @@ export const PIECES = {
     thumb: { width: "340%", x: "10%", y: "45%" },
     headline: "Cut and stitched by one person",
     why: "The page names the person who made it, says where the leather came from and tells you how to look after it.",
-    way: "Its tag is sewn inside, and this card goes with it.",
-    close: { image: tagBag, crop: { width: "400%", x: "50%", y: "36%" }, alt: "A small gold tag stitched to the leather." },
+    card: cardBag,
+    stand: standBag,
+    tag: { image: tagBag, alt: "A small gold tag stitched into the leather, above the name Calder & Eze.", label: "The tag sewn inside", spot: [0.359, 0.495], thumb: { width: "500%", x: "32%", y: "49%" } },
+    first: "tag",
     story: "Amara Obi cut and stitched this bag alone, over three days. The leather is from Kano.",
     history: [
       ["Made in Lagos", "June 2025"],
@@ -92,10 +112,11 @@ export const PIECES = {
     shot: { width: "300%", x: "17%", y: "27%" },
     thumb: { width: "340%", x: "18%", y: "28%" },
     headline: "The emerald is older than the ring",
-    why: "Adaeze Okonkwo's mother wore it first. A detail like that is easily lost when a piece changes hands. Here it stays with the ring.",
-    way: "It is too small for a tag, so this card goes with it.",
-    close: { image: ring, crop: { width: "300%", x: "46%", y: "100%" }, alt: "The gold card that goes with the ring." },
-    story: "The stone comes from a ring Adaeze's mother wore for thirty years. We set it again in yellow gold.",
+    why: "Adaeze Okonkwo’s mother wore it first. A detail like that is easily lost when a piece changes hands. Here it stays with the ring.",
+    card: cardRing,
+    stand: standRing,
+    first: "card",
+    story: "The stone comes from a ring Adaeze’s mother wore for thirty years. We set it again in yellow gold.",
     history: [
       ["Made in Lagos", "February 2024"],
       ["Adaeze Okonkwo", "March 2024"],
@@ -115,8 +136,10 @@ export const PIECES = {
     thumb: { width: "340%", x: "8%", y: "20%" },
     headline: "Made for one night in Abuja",
     why: "It has a second owner now. The page still tells them who made it, who it was made for and where it was first worn.",
-    way: "Its tag is in the lining, and this card goes with it.",
-    close: { image: tagGown, crop: { width: "460%", x: "63%", y: "60%" }, alt: "A small tag sewn beneath the maker's label." },
+    card: cardGown,
+    stand: standGown,
+    tag: { image: tagGown, alt: "A small tag sewn into the lining, beneath the maker’s label.", label: "The tag in the lining", spot: [0.4245, 0.549], thumb: { width: "500%", x: "41%", y: "58%" } },
+    first: "tag",
     story: "Cut for Sade Cole to wear to a wedding in Abuja. Eleven metres of silk, pleated by hand.",
     history: [
       ["Made in Abuja", "October 2023"],
@@ -137,8 +160,10 @@ export const PIECES = {
     thumb: { width: "340%", x: "16%", y: "25%" },
     headline: "One family kept it for 63 years",
     why: "An old book is worth more when you can show where it has been. The family, the year they bought it and the sale are all here.",
-    way: "Its tag is inside the cover, and this card goes with it.",
-    close: { image: tagBook, crop: { width: "460%", x: "56%", y: "80%" }, alt: "A small gold tag inside the front cover." },
+    card: cardBook,
+    stand: standBook,
+    tag: { image: tagBook, alt: "A small gold tag inside the front cover.", label: "The tag in the cover", spot: [0.473, 0.587], thumb: { width: "500%", x: "47%", y: "64%" } },
+    first: "tag",
     story: "Bought new in Ibadan in 1962, and kept on the same shelf until the house was sold.",
     history: [
       ["Printed in Ibadan", "1962"],
