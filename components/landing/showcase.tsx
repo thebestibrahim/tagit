@@ -15,8 +15,7 @@ const isCalm = () => media("(prefers-reduced-motion: reduce)");
 /** Same rule as the stylesheet: the picture, page and words sit one under the other. */
 const isStacked = () => media("(max-aspect-ratio: 29/20), (max-width: 1099px)");
 
-const colours = (piece: Piece) =>
-  ({ "--house": piece.house, "--on": piece.on, "--back": piece.on === "#fff" ? "#17201d" : "#fff" }) as CSSProperties;
+const colours = (piece: Piece) => ({ "--house": piece.house, "--on": piece.on }) as CSSProperties;
 
 /**
  * The first two screens. Five pieces to choose from, then the chosen one with
@@ -226,7 +225,7 @@ export function Showcase({ children }: { children: ReactNode }) {
       <section className={s.stage} id="pieces" ref={stage} style={colours(piece)} aria-label="The piece and its page">
         <div className={s.picture} ref={frame}>
           <div className={s.wall}>
-            <Image key={now} src={piece.image} alt="" fill sizes="200px" />
+            <Image key={now} src={piece.image} alt="" fill sizes="(max-width: 1099px) 120px, 640px" />
           </div>
           <div className={s.set} ref={set}>
             {loaded.map((key) => (
@@ -248,14 +247,12 @@ export function Showcase({ children }: { children: ReactNode }) {
 
         <div className={s.lower}>
           <div className={s.tell}>
-            <div aria-live="polite">
-              <h2>{bought ? "Now it is yours" : piece.headline}</h2>
-              <p>
-                {bought
-                  ? `The owner confirms it, you accept, and you are added after ${lastOwner === "Private owner" ? "the last owner" : lastOwner}. Everything before you stays on the page.`
-                  : piece.why}
-              </p>
-            </div>
+            <h2 aria-live="polite">{bought ? "Now it is yours" : piece.headline}</h2>
+            <p aria-live="polite">
+              {bought
+                ? `The owner confirms it, you accept, and you are added after ${lastOwner === "Private owner" ? "the last owner" : lastOwner}. Everything before you stays on the page.`
+                : piece.why}
+            </p>
             <div className={s.way}>
               <Cropped className={s.close} image={piece.close.image} crop={piece.close.crop} alt={piece.close.alt} sizes={`${Math.round(parseFloat(piece.close.crop.width) * 1.12)}px`} />
               <p>{piece.way}</p>

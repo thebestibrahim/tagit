@@ -4,14 +4,17 @@
   --ink: #17201d;
   --ink-2: #4b5552;
   --line: #17201d2e;
-  --gut: clamp(20px, 3.4vw, 60px);
-  --nav: 66px;
+  /* The room everything hangs in: the margin, the space between pictures, and the space between parts. */
+  --gut: clamp(20px, 4.6vw, 96px);
+  --gap: clamp(12px, 1.6vw, 30px);
+  --air: clamp(88px, 17vh, 210px);
+  --nav: 88px;
   color-scheme: light;
   width: 100%;
   background: var(--paper);
   color: var(--ink);
   font-size: clamp(17px, 0.92vw, 23px);
-  line-height: 1.55;
+  line-height: 1.6;
   overflow-x: clip;
   -webkit-font-smoothing: antialiased;
 }
@@ -113,11 +116,13 @@
 .room {
   display: grid;
   grid-template: repeat(2, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr));
-  height: calc(100svh - var(--nav));
-  min-height: 620px;
+  gap: var(--gap);
+  height: calc(100svh - var(--nav) - clamp(20px, 4vh, 44px));
+  min-height: 600px;
+  padding: 0 var(--gut);
 }
 .intro {
-  padding: clamp(18px, 3vh, 44px) var(--gut) clamp(22px, 3.4vh, 44px);
+  padding: clamp(4px, 1.4vh, 16px) clamp(8px, 1.6vw, 34px) 0 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -125,12 +130,12 @@
   gap: 16px;
 }
 .intro h1 {
-  font-size: clamp(28px, min(2.85vw, 4.9vh), 66px);
-  line-height: 1.08;
+  font-size: clamp(27px, min(2.7vw, 4.7vh), 62px);
+  line-height: 1.12;
 }
 .intro p {
-  max-width: 27em;
-  margin-bottom: clamp(12px, 2vh, 22px);
+  max-width: 25em;
+  margin-bottom: clamp(14px, 2.6vh, 28px);
 }
 .window {
   appearance: none;
@@ -178,40 +183,47 @@
 
 /* ---- The piece, its story and its page, together ---- */
 .stage {
-  /* How wide the picture is drawn. The words and the phone are placed on it. */
-  --drawn: min(max(100vw, 177.8svh - 142px), 186svh - 149px);
+  --high: clamp(620px, 100svh, max(620px, 64vw));
+  --edge: clamp(20px, 4vh, 44px);
+  --row: clamp(16px, 3.4vh, 38px);
+  --tabs: 60px;
+  --drop: clamp(20px, 4vh, 44px);
+  /* The phone stands in front of the picture and past its lower edge. */
+  --phone: calc((var(--high) - 2 * var(--edge) - var(--tabs) - var(--row) - var(--drop)) * 0.481);
+  --inset: clamp(24px, 6vw, 130px);
   position: relative;
-  height: 100svh;
-  min-height: 600px;
-  max-height: max(600px, 68vw);
-  display: flex;
-  flex-direction: column;
-  background: var(--house);
-  color: var(--on);
-  transition: background 0.6s, color 0.3s;
-  overflow: hidden;
+  margin-top: calc(var(--air) - var(--edge));
+  height: var(--high);
+  padding: var(--edge) var(--gut);
+  display: grid;
+  grid-template-rows: var(--tabs) minmax(0, 1fr) auto;
+  gap: var(--row);
 }
 .picture {
   position: relative;
-  flex: 1;
+  grid-row: 2;
   overflow: hidden;
   container-type: size;
+  background: var(--house);
 }
-/* On wide, short screens the set keeps its height and its bare wall carries on to the edge. */
+/* Where the frame is wider than the picture, its bare right-hand wall carries on to the edge. */
 .wall {
   position: absolute;
   inset: -60px;
-  width: calc(100% + 120px);
-  height: calc(100% + 120px);
+  overflow: hidden;
   filter: blur(36px);
 }
-.wall img {
+.page .wall img {
+  position: absolute;
+  inset: 0 0 0 auto !important;
+  width: 420% !important;
+  max-width: none;
   object-fit: fill;
 }
 .set {
   position: absolute;
   inset: 0 auto 0 0;
-  width: min(100cqw, 186cqh);
+  width: min(100cqw, 178cqh);
 }
 .picture[data-wide] .set {
   -webkit-mask-image: linear-gradient(90deg, #000 80%, #0000);
@@ -232,59 +244,49 @@
   opacity: 1;
 }
 .lower {
-  position: absolute;
-  inset: 0 0 80px;
+  display: contents;
 }
 .tell {
-  position: absolute;
-  left: calc(var(--drawn) * 0.418);
-  top: 0;
-  height: 65%;
-  width: min(25.5vw, 27em);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: flex-start;
-  gap: clamp(12px, 2.2vh, 26px);
+  grid-row: 3;
+  margin-right: calc(var(--phone) + var(--inset) + clamp(24px, 4vw, 80px));
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: clamp(12px, 2.2vh, 24px) clamp(28px, 4vw, 80px);
+  align-items: start;
 }
 .tell h2 {
-  font-size: clamp(27px, min(2.7vw, 5vh), 54px);
-  line-height: 1.08;
+  font-size: clamp(27px, min(2.6vw, 4.8vh), 56px);
+  line-height: 1.12;
 }
-.tell h2 + p {
-  margin-top: clamp(10px, 1.7vh, 18px);
-  font-size: clamp(16px, 1.15vw, 19px);
-  line-height: 1.48;
+.tell > p {
+  grid-area: 1 / 2;
 }
 .tell .way {
+  grid-area: 2 / 1;
+  align-self: end;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 16px;
+  gap: 18px;
   align-items: center;
   font-size: max(16px, 0.94em);
-  line-height: 1.4;
+  line-height: 1.45;
+}
+.tell .button {
+  grid-area: 2 / 2;
+  align-self: end;
+  justify-self: start;
 }
 .close {
-  width: clamp(76px, 6.4vw, 112px);
+  width: clamp(64px, 5.4vw, 100px);
   aspect-ratio: 1;
-}
-.page .tell .button {
-  background: var(--on);
-  color: var(--back);
-}
-.page .tell .button:hover {
-  opacity: 0.88;
-}
-.page .stage .tell :focus-visible {
-  outline-color: var(--on);
 }
 .phone {
   position: absolute;
-  right: max(clamp(24px, 4.6vw, 96px), (100vw - var(--drawn)) * 0.6);
-  top: 50%;
-  height: min(91%, 46vw);
+  z-index: 1;
+  right: calc(var(--gut) + var(--inset));
+  bottom: var(--edge);
+  width: var(--phone);
   aspect-ratio: 300 / 624;
-  transform: translateY(-50%);
   container-type: inline-size;
 }
 .shell {
@@ -381,22 +383,19 @@
   color: inherit;
 }
 .tabs {
-  position: relative;
-  flex: none;
+  grid-row: 1;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  height: 80px;
-  background: var(--paper);
-  color: var(--ink);
+  gap: var(--gap);
 }
 .tabs button {
   appearance: none;
   border: 0;
   margin: 0;
-  padding: 0 clamp(8px, 1.4vw, 22px) 0 0;
+  padding: 0;
   display: flex;
   align-items: center;
-  gap: clamp(8px, 1.1vw, 18px);
+  gap: clamp(10px, 1.2vw, 20px);
   background: none;
   color: inherit;
   cursor: pointer;
@@ -406,8 +405,8 @@
 }
 .thumb {
   flex: none;
-  width: 80px;
-  height: 80px;
+  width: var(--tabs);
+  height: var(--tabs);
 }
 .tabs button:hover > span:last-child {
   text-decoration: underline;
@@ -418,32 +417,20 @@
   background: var(--house);
   color: var(--on);
 }
-.page .tabs button:focus-visible {
-  outline-offset: -5px;
-}
-.page .tabs button[aria-pressed="true"]:focus-visible {
-  outline-color: var(--on);
-}
-
-/* Short, wide screens have less height for the words, and more room beside them. */
-@media (min-aspect-ratio: 19/10) and (min-width: 1100px) {
-  .tell {
-    width: min(30vw, 27em);
-  }
-}
 
 /* ---- How to be sure ---- */
 .sure {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.85fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr);
+  gap: clamp(28px, 4.4vw, 88px);
   min-height: max(100svh, 46vw);
+  margin-top: var(--air);
+  padding: 0 var(--gut);
 }
 .sureWords {
-  padding: clamp(40px, 8vh, 96px) var(--gut);
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  overflow: hidden;
+  gap: 20px;
 }
 .sureWords > p {
   max-width: 24em;
@@ -451,8 +438,8 @@
 .example {
   flex: 1;
   position: relative;
-  margin: clamp(10px, 2vh, 24px) 0 calc(-0.5 * clamp(40px, 8vh, 96px));
-  min-height: 420px;
+  margin-top: clamp(16px, 3.4vh, 40px);
+  min-height: 440px;
 }
 .stand {
   position: absolute;
@@ -464,20 +451,22 @@
 .checks {
   display: grid;
   grid-template: minmax(0, 1.75fr) minmax(0, 1fr) / repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
 }
 .checks li {
   position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 14px;
-  padding: clamp(22px, 3.4vh, 40px) clamp(20px, 2.4vw, 44px);
+  gap: 16px;
+  padding: clamp(26px, 4.6vh, 60px) clamp(26px, 3vw, 60px);
 }
 .checks li:nth-child(1) {
   grid-column: 1 / -1;
   overflow: hidden;
   background: #c1ccd2;
   padding-left: 60%;
+  /* Above the middle, clear of the card. */
+  padding-bottom: 17%;
   justify-content: center;
 }
 .checks li:nth-child(2) {
@@ -517,48 +506,38 @@
 /* ---- Tags and cards ---- */
 .ways {
   display: grid;
-  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
-  height: max(100svh, 700px);
-  max-height: max(700px, 72vw);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(36px, 7vh, 88px) var(--gap);
+  margin-top: var(--air);
+  padding: 0 var(--gut);
 }
 .waysWords {
   grid-column: 1 / -1;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--gap);
   align-items: end;
-  padding: clamp(34px, 6.4vh, 76px) 0 clamp(22px, 4vh, 44px);
-}
-.waysWords > * {
-  padding: 0 var(--gut);
 }
 .waysWords p {
-  max-width: 40em;
+  max-width: 34em;
 }
 .tags {
   display: grid;
-  grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr));
-}
-.tags li {
-  position: relative;
-  overflow: hidden;
-  background: #cbb79a;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(22px, 3.4vh, 44px) var(--gap);
 }
 .tags img {
-  position: absolute;
-  inset: 0;
+  display: block;
   width: 100%;
-  height: 100%;
+  height: auto;
   max-width: none;
+  aspect-ratio: 1.22;
   object-fit: cover;
 }
 .tags span {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  padding: 8px 16px 9px;
-  background: var(--paper);
-  font-size: clamp(16px, 1.15vw, 19px);
-  line-height: 1.3;
+  display: block;
+  margin-top: 12px;
+  line-height: 1.35;
 }
 .card {
   position: relative;
@@ -600,7 +579,7 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 16px 24px;
-  padding: 0 clamp(20px, 2.4vw, 44px) clamp(20px, 3.4vh, 38px);
+  padding: 0 clamp(24px, 2.8vw, 54px) clamp(24px, 4vh, 50px);
 }
 .metals {
   display: flex;
@@ -674,7 +653,8 @@
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.72fr) minmax(0, 1fr);
-  min-height: max(100svh, 640px);
+  min-height: max(100svh, 680px);
+  margin-top: var(--air);
   background: #c6beb3;
   overflow: hidden;
 }
@@ -694,11 +674,11 @@
   display: flex;
   flex-direction: column;
   gap: clamp(24px, 5vh, 64px);
-  padding: clamp(40px, 8vh, 96px) 0 clamp(32px, 6vh, 72px) var(--gut);
+  padding: clamp(56px, 11vh, 130px) 0 clamp(48px, 9vh, 110px) var(--gut);
 }
 .owners {
   grid-column: 3;
-  padding: clamp(40px, 8vh, 96px) var(--gut) clamp(32px, 6vh, 72px) 0;
+  padding: clamp(56px, 11vh, 130px) var(--gut) clamp(48px, 9vh, 110px) 0;
 }
 .sides h2 {
   font-size: clamp(28px, 2.6vw, 48px);
@@ -722,21 +702,23 @@
 /* ---- Questions, and how to join ---- */
 .closing {
   display: grid;
-  grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
-  min-height: min(100svh, 62vw);
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+  gap: clamp(40px, 6.4vw, 130px);
+  min-height: min(92svh, 58vw);
+  margin-top: var(--air);
+  padding: 0 var(--gut);
 }
 .questions {
-  padding: clamp(48px, 9vh, 110px) var(--gut);
   display: flex;
   flex-direction: column;
-  gap: 36px;
+  gap: 44px;
 }
 .questions dl {
   flex: 1;
   align-content: space-evenly;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(26px, 4.6vh, 52px) clamp(28px, 4vw, 72px);
+  gap: clamp(36px, 6vh, 72px) clamp(32px, 5vw, 96px);
 }
 .questions dt {
   font-size: clamp(20px, 1.5vw, 27px);
@@ -752,7 +734,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 26px;
-  padding: 0 var(--gut) clamp(36px, 6vh, 72px) clamp(24px, 2.8vw, 52px);
+  padding: 0 clamp(26px, 2.8vw, 52px) clamp(30px, 5vh, 60px);
   background: #ded2c0;
 }
 .apply > img {
@@ -762,7 +744,7 @@
   width: auto;
   max-width: none;
   height: 0;
-  margin: 0 calc(-1 * var(--gut)) 8px calc(-1 * clamp(24px, 2.8vw, 52px));
+  margin: 0 calc(-1 * clamp(26px, 2.8vw, 52px)) 10px;
   object-fit: cover;
   object-position: 50% 42%;
 }
@@ -783,7 +765,8 @@
   text-decoration: underline;
 }
 .footer {
-  padding: 20px var(--gut) 22px;
+  margin-top: var(--air);
+  padding: 0 var(--gut) clamp(28px, 5vh, 56px);
   display: flex;
   flex-wrap: wrap;
   gap: 4px 30px;
@@ -803,69 +786,76 @@
 }
 
 /* ---- Narrow or tall screens: the same things, one under the other ---- */
+/* On very wide screens the gown keeps its whole picture, so its card is never cut through. */
+@media (min-aspect-ratio: 19/10) and (min-width: 1100px) {
+  .checks {
+    grid-template-rows: auto minmax(auto, 1fr);
+  }
+  .checks li:first-child {
+    aspect-ratio: 16 / 9;
+  }
+}
+
 @media (max-aspect-ratio: 29/20), (max-width: 1099px) {
   .room {
-    grid-template: minmax(50vw, auto) / repeat(2, minmax(0, 1fr));
-    grid-auto-rows: 50vw;
+    grid-template: auto / repeat(2, minmax(0, 1fr));
     height: auto;
     min-height: 0;
   }
   .intro h1 {
-    font-size: clamp(32px, 4.8vw, 54px);
+    font-size: clamp(32px, 4.4vw, 54px);
+  }
+  .window {
+    aspect-ratio: 1;
+    min-height: 100%;
   }
 
   .stage {
     height: auto;
-    min-height: 0;
-    max-height: none;
-    overflow: visible;
+    margin-top: var(--air);
+    padding: 0 var(--gut);
+    grid-template: none / minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--gap);
   }
   .picture {
-    flex: none;
-    height: min(54vw, 56svh);
+    grid-area: 1 / 1 / auto / -1;
+    height: min(50vw, 56svh);
   }
   .tabs {
-    order: 2;
+    grid-area: 2 / 1 / auto / -1;
+  }
+  .tabs {
+    --tabs: clamp(46px, 6vw, 60px);
   }
   .tabs button {
-    gap: 10px;
+    gap: clamp(8px, 1.2vw, 12px);
     font-size: 16px;
   }
-  .thumb {
-    width: 62px;
-  }
   /* The reader is holding the phone here, so the page is simply a page. */
-  .lower {
-    position: static;
-    order: 3;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  .phone {
+    grid-area: 3 / 1;
+    position: relative;
+    inset: auto;
+    width: auto;
+    aspect-ratio: auto;
+    margin-top: 12px;
   }
   .tell {
-    position: static;
-    height: auto;
-    width: auto;
-    padding: 30px var(--gut) 34px;
-    gap: 22px;
+    grid-area: 3 / 2;
+    margin: 12px 0 0;
+    padding: 30px 0 0 clamp(16px, 3vw, 40px);
+    grid-template: none / minmax(0, 1fr);
+    align-content: start;
+    gap: 24px;
+  }
+  .tell :is(p, .way, .button) {
+    grid-area: auto;
   }
   .tell h2 {
-    font-size: clamp(31px, 4.4vw, 48px);
-  }
-  .tell h2 + p {
-    margin-top: 14px;
-    font-size: 17px;
+    font-size: clamp(31px, 4vw, 48px);
   }
   .close {
     width: 96px;
-  }
-  .phone {
-    position: relative;
-    order: -1;
-    inset: auto;
-    transform: none;
-    height: auto;
-    width: 100%;
-    aspect-ratio: auto;
   }
   .shell {
     position: static;
@@ -881,50 +871,49 @@
   .leaf {
     position: relative;
     height: 100%;
+    background: #fff;
     font-size: 17px;
-    line-height: 1.45;
+    line-height: 1.5;
   }
   .shot {
     display: none;
   }
   .verdict {
-    padding: 26px var(--gut) 16px;
+    padding: 30px clamp(22px, 3.4vw, 40px) 18px;
   }
   .verdict strong {
     font-size: 40px;
   }
   .verdict span {
-    margin-top: 4px;
+    margin-top: 6px;
   }
   .inside {
-    padding: 16px var(--gut) 26px;
+    margin: 0 clamp(22px, 3.4vw, 40px);
+    padding: 22px 0 32px;
     border-top: 1px solid var(--line);
   }
   .leaf h3 {
     font-size: 26px;
   }
   .leaf .story {
-    margin-top: 12px;
+    margin-top: 14px;
   }
   .leaf h4 {
     font-size: 20px;
-    margin: 20px 0 8px;
+    margin: 26px 0 10px;
   }
   .leaf li {
-    padding: 8px 0;
+    padding: 10px 0;
   }
   .leaf .you {
-    margin: 0 calc(-1 * var(--gut));
-    padding: 10px var(--gut);
+    margin: 0 -14px;
+    padding: 12px 14px;
   }
 
   .sure {
     grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
     min-height: 0;
-  }
-  .sureWords {
-    padding: clamp(52px, 8vh, 88px) var(--gut) 34px;
-    gap: 16px;
   }
   /* The page has only just been shown in full, so it is not repeated here. */
   .example {
@@ -934,41 +923,30 @@
     grid-template-rows: auto auto;
   }
   .checks li:first-child {
-    min-height: 56vw;
-  }
-  .checks li:not(:first-child) {
-    padding: 34px var(--gut) 40px;
+    min-height: 51vw;
   }
 
   .ways {
-    grid-template: none / minmax(0, 1fr);
-    height: auto;
-    max-height: none;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
   }
   .waysWords {
     grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-    padding: clamp(52px, 8vh, 88px) 0 34px;
+    gap: 20px;
   }
   .tags {
-    grid-template: none / repeat(2, minmax(0, 1fr));
-  }
-  .tags li {
-    aspect-ratio: 4 / 3;
+    gap: 28px var(--gap);
   }
   .table {
     flex: none;
-    height: min(84vw, 60svh);
-  }
-  .cardBar {
-    padding: 0 var(--gut) 44px;
+    height: min(76vw, 60svh);
   }
 
   .sides {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0 clamp(28px, 5vw, 60px);
+    gap: 0 clamp(28px, 6vw, 72px);
     min-height: 0;
-    padding: 0 var(--gut) 56px;
+    padding: 0 var(--gut) 72px;
     background: #d3cec7;
   }
   .sides picture {
@@ -983,40 +961,38 @@
     height: auto;
     object-position: 50% 50%;
     /* The wide picture leaves room for words that are not beside it here. */
-    transform: scale(1.35);
+    transform: scale(1.3);
     transform-origin: 50% 52%;
   }
   .makers,
   .owners {
     grid-column: auto;
-    padding: 34px 0 0;
-    gap: 26px;
+    padding: 48px 0 0;
+    gap: 32px;
   }
   .sides h2 {
     font-size: clamp(28px, 3.6vw, 40px);
   }
   .sides ul {
     justify-content: flex-start;
-    gap: 22px;
+    gap: 28px;
   }
 
   .closing {
     grid-template-columns: minmax(0, 1fr);
+    gap: var(--air);
     min-height: 0;
   }
-  .questions {
-    padding: clamp(52px, 8vh, 88px) var(--gut);
-  }
   .apply {
-    padding: 0 var(--gut) 52px;
-    gap: 22px;
+    gap: 24px;
+    padding-bottom: 48px;
   }
   .apply > img {
     flex: none;
-    width: 100vw;
-    height: 56vw;
-    max-height: 60svh;
-    margin: 0 calc(-1 * var(--gut)) 14px;
+    width: calc(100% + 2 * clamp(26px, 2.8vw, 52px));
+    height: 46vw;
+    max-height: 56svh;
+    margin-bottom: 16px;
   }
   .apply p {
     max-width: 34em;
@@ -1030,75 +1006,63 @@
 }
 
 @media (max-width: 699px) {
-  .room {
-    grid-template-rows: auto 70vw;
+  .page {
+    --gap: 12px;
+    --nav: 76px;
   }
   .room .window:nth-child(2) {
     grid-column: 1 / -1;
+    aspect-ratio: 1.36;
   }
   .intro {
     grid-column: 1 / -1;
-    padding-bottom: 28px;
+    padding: 12px 0 28px;
+    gap: 20px;
   }
   .page :is(.intro, .tell, .apply) .button {
     width: 100%;
   }
+  .stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .picture {
-    height: min(74vw, 40svh);
+    height: 66vw;
   }
   .tabs {
-    height: auto;
+    gap: 8px;
   }
   .tabs button {
     flex-direction: column;
     gap: 0;
-    padding: 0;
-    min-height: 86px;
   }
   .thumb {
     width: 100%;
-    height: 54px;
+    height: 52px;
   }
   .tabs button > span:last-child {
     font-size: 15px;
-    line-height: 32px;
-  }
-  .lower {
-    display: flex;
-    flex-direction: column;
+    line-height: 34px;
   }
   .tell {
-    padding: 34px var(--gut) 44px;
-    align-items: stretch;
+    grid-area: 4 / 1;
+    margin-top: 32px;
+    padding: 0;
   }
   .checks {
     grid-template: none / minmax(0, 1fr);
   }
   .checks li:first-child {
     min-height: 0;
-    padding: calc(62vw + 26px) var(--gut) 36px;
+    padding-top: calc(50vw + 30px);
+    padding-bottom: 34px;
+    padding-left: clamp(26px, 3vw, 60px);
     justify-content: flex-start;
   }
   .checks li:first-child img {
-    height: 62vw;
+    height: 50vw;
   }
-  .tags li {
-    aspect-ratio: auto;
-    display: flex;
-    flex-direction: column;
-    background: none;
-  }
-  .tags img {
-    position: static;
-    height: auto;
-    aspect-ratio: 1.05;
-  }
-  .tags span {
-    position: static;
-    padding: 9px 12px 14px var(--gut);
-  }
-  .tags li:nth-child(even) span {
-    padding-left: 12px;
+  .cardBar {
+    padding: 0 20px 28px;
   }
   .metals {
     gap: 8px;
@@ -1106,13 +1070,13 @@
   }
   .metals button {
     flex: 1;
-    gap: 8px;
-    padding: 0 6px;
+    gap: 7px;
+    padding: 0 4px;
     justify-content: center;
   }
   .metals i {
-    width: 32px;
-    height: 21px;
+    width: 28px;
+    height: 18px;
     border-radius: 2px;
   }
   .engrave {

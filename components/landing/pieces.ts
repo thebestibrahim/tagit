@@ -50,7 +50,7 @@ export const PIECES = {
     thumb: { width: "340%", x: "13%", y: "30%" },
     headline: "Painted in nine days in Kano",
     why: "The artist put it on record, so there is no doubt whose it is. You can see where it has hung and who has lived with it.",
-    way: "It has a tag on the back as well as this card. Either one opens its page.",
+    way: "Its tag is on the back, and this card goes with it.",
     close: { image: tagPainting, crop: { width: "500%", x: "70%", y: "48%" }, alt: "A small gold tag on the back of the canvas." },
     story: "I painted the sun as it looks through the dust in January, nine mornings in a row.",
     history: [
@@ -72,7 +72,7 @@ export const PIECES = {
     thumb: { width: "340%", x: "10%", y: "45%" },
     headline: "Cut and stitched by one person",
     why: "The page names the person who made it, says where the leather came from and tells you how to look after it.",
-    way: "It has a tag sewn inside as well as this card. Either one opens its page.",
+    way: "Its tag is sewn inside, and this card goes with it.",
     close: { image: tagBag, crop: { width: "400%", x: "50%", y: "36%" }, alt: "A small gold tag stitched to the leather." },
     story: "Amara Obi cut and stitched this bag alone, over three days. The leather is from Kano.",
     history: [
@@ -93,7 +93,7 @@ export const PIECES = {
     thumb: { width: "340%", x: "18%", y: "28%" },
     headline: "The emerald is older than the ring",
     why: "Adaeze Okonkwo's mother wore it first. A detail like that is easily lost when a piece changes hands. Here it stays with the ring.",
-    way: "It is too small for a tag, so this card goes with it. Hold your phone to the card and its page opens.",
+    way: "It is too small for a tag, so this card goes with it.",
     close: { image: ring, crop: { width: "300%", x: "46%", y: "100%" }, alt: "The gold card that goes with the ring." },
     story: "The stone comes from a ring Adaeze's mother wore for thirty years. We set it again in yellow gold.",
     history: [
@@ -115,7 +115,7 @@ export const PIECES = {
     thumb: { width: "340%", x: "8%", y: "20%" },
     headline: "Made for one night in Abuja",
     why: "It has a second owner now. The page still tells them who made it, who it was made for and where it was first worn.",
-    way: "It has a tag sewn into the lining as well as this card. Either one opens its page.",
+    way: "Its tag is in the lining, and this card goes with it.",
     close: { image: tagGown, crop: { width: "460%", x: "63%", y: "60%" }, alt: "A small tag sewn beneath the maker's label." },
     story: "Cut for Sade Cole to wear to a wedding in Abuja. Eleven metres of silk, pleated by hand.",
     history: [
@@ -137,7 +137,7 @@ export const PIECES = {
     thumb: { width: "340%", x: "16%", y: "25%" },
     headline: "One family kept it for 63 years",
     why: "An old book is worth more when you can show where it has been. The family, the year they bought it and the sale are all here.",
-    way: "It has a tag inside the cover as well as this card. Either one opens its page.",
+    way: "Its tag is inside the cover, and this card goes with it.",
     close: { image: tagBook, crop: { width: "460%", x: "56%", y: "80%" }, alt: "A small gold tag inside the front cover." },
     story: "Bought new in Ibadan in 1962, and kept on the same shelf until the house was sold.",
     history: [
