@@ -1,6 +1,0 @@
-/* The first screen dissolves into the room of the chosen piece. This belongs to
-   the whole document, so it cannot live in the stylesheet module. */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 0.6s;
-}

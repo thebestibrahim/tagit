@@ -1,10 +1,9 @@
 import Link from "next/link";
-import { Doors } from "@/components/landing/doors";
 import { meta } from "@/components/landing/meta";
+import { Onward } from "@/components/landing/onward";
 import { Showcase } from "@/components/landing/showcase";
 import { Site } from "@/components/landing/site";
 import s from "@/components/landing/landing.module.css";
-import "@/components/landing/transition.css";
 
 export const metadata = meta(
   "/",
@@ -22,7 +21,7 @@ export default function LandingPage() {
           <Link className={s.button} href="/auth/register">Apply as a maker</Link>
         </div>
       </Showcase>
-      <Doors />
+      <Onward />
     </Site>
   );
 }

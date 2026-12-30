@@ -197,16 +197,49 @@
   padding: 10px 20px;
 }
 
-/* ---- The first screen: all five pieces, one shelf ---- */
-.hero {
+/* ---- The home page: one green room, and the camera walks into it ---- */
+.journey {
+  /* How far the page is scrolled while the camera walks from the doorway to the piece. */
+  --walk: 120svh;
   position: relative;
-  display: flex;
-  flex-direction: column;
-  height: clamp(620px, 100svh, 72vw);
-  color: var(--on);
-  background: linear-gradient(90deg, var(--w0), var(--w1) 25%, color-mix(in srgb, var(--w2) 90%, var(--w1)) 41%, var(--w2) 50%, color-mix(in srgb, var(--w2) 90%, var(--w3)) 58%, var(--w3) 75%, var(--w4));
-  overflow: hidden;
+  background: var(--ground);
+  height: calc(100vh + var(--walk));
+  height: calc(100lvh + var(--walk));
 }
+.scene {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100lvh;
+  overflow: hidden;
+  color: var(--on);
+  background: var(--ground);
+}
+.page {
+  --ground: #233c30;
+}
+.wall,
+.wall img {
+  position: absolute;
+  inset: -12% -16%;
+  will-change: transform;
+}
+.wall img {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: fill;
+}
+/* The floor darkens towards the reader, which also keeps the words on it clear. */
+.scene::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 50% 0 0;
+  background: linear-gradient(#0000, var(--ground) 92%);
+}
+/* The promise stands behind the pieces, so they pass in front of it. */
 .intro {
   position: relative;
   z-index: 1;
@@ -214,7 +247,9 @@
   grid-template-columns: minmax(0, 1fr) clamp(270px, 21vw, 520px);
   align-items: end;
   gap: clamp(28px, 3.6vw, 100px);
-  padding: calc(var(--nav) + clamp(8px, 3.2vh, 48px)) var(--gut) 0;
+  height: clamp(214px, 30svh, 420px);
+  padding: var(--nav) var(--gut) 0;
+  align-content: start;
 }
 .page .intro h1 {
   text-wrap: wrap;
@@ -224,47 +259,53 @@
 .intro .button {
   margin-top: 20px;
 }
-.shelf {
-  --wide: min(100vw, 173svh);
+/* Where the pieces stand. Their sizes follow the space, so they never cover the words. */
+.world {
   position: absolute;
-  bottom: 0;
-  left: 50%;
-  width: var(--wide);
-  aspect-ratio: 2560 / 1164;
-  transform: translateX(-50%);
-  container-type: inline-size;
+  z-index: 2;
+  inset: clamp(214px, 30svh, 420px) 0 auto;
+  height: calc(100svh - clamp(214px, 30svh, 420px) - 92px);
+  container-type: size;
+  pointer-events: none;
+  transform-origin: 26% 40%;
 }
-.shelf img {
-  display: block;
-  width: 100%;
-  height: 100%;
+/* Laid out at twice its size and halved, so it is still sharp when the camera is close. --x and --y are where its foot stands, --tall is its height. */
+.world .cut {
+  --u: min(1cqh, 0.42cqw);
+  position: absolute;
+  left: calc(var(--x) * 1%);
+  top: calc(var(--y) * 1%);
+  width: calc(var(--tall) * var(--u) * var(--ratio));
+  height: auto;
   max-width: none;
-  object-fit: cover;
+  transform-origin: 0 0;
+  transform: scale(0.5) translate(calc(var(--ax) * -100%), calc(var(--ay) * -100%));
+  will-change: transform, opacity;
 }
-.shelf picture {
-  display: block;
-  height: 100%;
-  -webkit-mask-image: linear-gradient(#0000, #000 9%);
-  mask-image: linear-gradient(#0000, #000 9%);
+.scene [data-piece="painting"] { --x: 15; --y: 72; --tall: 50; z-index: 1; }
+.scene [data-piece="gown"] { --x: 48.5; --y: 86; --tall: 71; z-index: 2; }
+.scene [data-piece="bag"] { --x: 84.5; --y: 91; --tall: 43; z-index: 3; }
+.scene [data-piece="book"] { --x: 30.5; --y: 95; --tall: 45; z-index: 4; }
+.scene [data-piece="ring"] { --x: 67.5; --y: 98; --tall: 33; z-index: 5; }
+.picks {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  right: 0;
+  top: calc(100svh - 84px);
+  height: 60px;
 }
 .picks button {
-  --l: 0%;
-  --r: 0%;
-  --t: 0%;
   appearance: none;
   position: absolute;
-  left: var(--l);
-  right: calc(100% - var(--r));
-  top: var(--t);
-  bottom: 0;
+  left: calc(var(--x) * 1%);
+  transform: translateX(-50%);
+  height: 60px;
   border: 0;
-  padding: 0 0 clamp(20px, 4.6cqw, 88px);
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
+  padding: 0 14px;
   background: none;
   color: inherit;
-  font-size: max(17px, 1.28cqw);
+  font-size: max(17px, 1.24vw);
   line-height: 1.3;
   cursor: pointer;
 }
@@ -276,14 +317,9 @@
   background: linear-gradient(var(--act), var(--act)) 50% 100% / 34px 2px no-repeat;
   transition: background-size 0.35s;
 }
-.picks button:is(:hover, :focus-visible) span {
+.picks button:is(:hover, :focus-visible, [data-hot]) span {
   background-size: 100% 2px;
 }
-.picks [data-piece="painting"] { --l: 5%; --r: 25%; --t: 25%; }
-.picks [data-piece="book"] { --l: 27%; --r: 39.5%; --t: 41%; }
-.picks [data-piece="gown"] { --l: 40%; --r: 63.5%; --t: 14%; }
-.picks [data-piece="ring"] { --l: 64.5%; --r: 76.5%; --t: 47%; }
-.picks [data-piece="bag"] { --l: 77.5%; --r: 95%; --t: 39%; }
 
 /* A part of a picture, shown at its own size and position. */
 .close,
@@ -299,45 +335,30 @@
   height: auto;
 }
 
-/* ---- The chosen piece, its story and its page: one room, no frames ---- */
+/* What comes up in front once the camera is at the piece: its card, its story and its page. */
 .stage {
   /* Never so short that the words run past its end: narrower screens wrap more, so they need more height. */
-  --high: max(660px, 1040px - 26vw, min(100svh, 64vw));
-  --top: clamp(72px, 9.4vh, 104px);
-  --pic: calc(var(--high) * 0.57);
-  /* The phone stands in front of the picture and past its lower edge. */
-  --phone: calc((var(--high) - var(--top) * 0.62 - clamp(36px, 6vh, 72px)) * 0.481);
-  --inset: clamp(0px, 4.4vw, 120px);
-  --stops: var(--f0) 0, var(--f1) calc(var(--pic) * 0.444), var(--f2) calc(var(--pic) * 0.889), var(--f3) calc(var(--pic) * 1.333), var(--f4) calc(var(--pic) * 1.778);
+  --high: max(640px, 1040px - 26vw, 100svh);
+  --phone: min(calc((var(--high) - clamp(96px, 15vh, 190px)) * 0.481), 27vw);
   position: relative;
+  z-index: 2;
+  margin-top: -100vh;
+  margin-top: -100lvh;
   height: var(--high);
   display: grid;
-  grid-template-rows: var(--top) var(--pic) minmax(0, 1fr);
+  /* The names keep their place whichever piece is chosen. */
+  grid-template: calc(var(--high) * 0.17) auto minmax(0, 1fr) / 43vw minmax(0, 1fr) auto;
   color: var(--on);
-  background:
-    linear-gradient(90deg, var(--w0), var(--w1) calc(var(--pic) * 0.444), var(--w2) calc(var(--pic) * 0.889), var(--w3) calc(var(--pic) * 1.333), var(--w4) calc(var(--pic) * 1.778)) 0 0 / 100% calc(var(--top) + var(--pic) * 0.1) no-repeat,
-    linear-gradient(90deg, var(--stops));
-  transition: --w0 0.4s, --w1 0.4s, --w2 0.4s, --w3 0.4s, --w4 0.4s, --f0 0.4s, --f1 0.4s, --f2 0.4s, --f3 0.4s, --f4 0.4s;
-  overflow: hidden;
-}
-/* The floor darkens towards the reader, which also keeps the words clear. */
-.stage::before {
-  content: "";
-  position: absolute;
-  inset: calc(var(--top) + var(--pic)) 0 0;
-  background: linear-gradient(var(--shade-0, #0000), var(--shade, #0005) 34%);
-}
-.stage[data-room="saffron"]::before {
-  --shade: #fff0;
+  background: linear-gradient(#0000 0 100lvh, var(--ground) 100lvh);
+  overflow: clip;
 }
 .tabs {
-  grid-row: 1;
+  grid-area: 2 / 2;
   z-index: 2;
-  align-self: center;
-  justify-self: start;
   display: flex;
-  gap: clamp(22px, 2.6vw, 52px);
-  padding: 0 var(--gut);
+  flex-wrap: wrap;
+  gap: 0 clamp(16px, 1.7vw, 40px);
+  margin-bottom: clamp(18px, 4vh, 48px);
 }
 .tabs button {
   appearance: none;
@@ -348,7 +369,7 @@
   background: linear-gradient(var(--act), var(--act)) 50% calc(100% - 6px) / 0 3px no-repeat;
   color: inherit;
   cursor: pointer;
-  font-size: max(17px, 1.06em);
+  font-size: max(17px, 1.02em);
   opacity: 0.86;
   transition: background-size 0.35s, opacity 0.2s;
 }
@@ -362,77 +383,43 @@
 }
 .picture {
   position: relative;
-  grid-row: 2;
-  overflow: hidden;
+  grid-area: 1 / 1 / -1 / 2;
   container-type: size;
-  -webkit-mask-image: linear-gradient(#0000, #000 9%);
-  mask-image: linear-gradient(#0000, #000 9%);
 }
-/* Where the screen is wider than the picture, its bare right-hand wall carries on to the edge. */
-.wall {
+/* The space the camera brings the piece to. */
+.place {
   position: absolute;
-  inset: 0 -60px 0 0;
-  overflow: hidden;
+  inset: 11% 16% 12% var(--gut);
 }
-.page .wall img {
-  position: absolute;
-  inset: 0 0 0 auto !important;
-  width: 420% !important;
-  max-width: none;
-  object-fit: fill;
-}
+/* The view its card was drawn in, so that the card stands in front of the piece. */
 .set {
   position: absolute;
-  inset: 0 auto 0 0;
-  width: min(100cqw, 178cqh);
-}
-.picture[data-wide] .set {
-  -webkit-mask-image: linear-gradient(90deg, #000 78%, #0000);
-  mask-image: linear-gradient(90deg, #000 78%, #0000);
-}
-.set > img {
-  transform: scale(1.02);
-  transform-origin: 1% 75%;
-}
-.set > :is(img, canvas) {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  object-fit: cover;
-  object-position: 0 75%;
-  opacity: 0;
-  transition: opacity 0.4s;
-}
-.set > :is(img[data-now], canvas[data-on]) {
-  opacity: 1;
-}
-/* The picture exactly as drawn, so that things can be placed on it. */
-.drawn {
-  position: absolute;
-  inset: 0 auto auto 0;
-  width: 177.78cqh;
-  height: 100%;
-  transform: scale(1.02);
-  transform-origin: 1% 75%;
+  left: 4.4vw;
+  bottom: 6.5%;
+  width: 64vw;
+  aspect-ratio: 16 / 9;
   pointer-events: none;
+  transition: opacity 0.5s;
 }
-.bare {
+.set img {
   position: absolute;
   left: 28%;
   top: 60%;
   width: 58%;
   height: 40%;
   max-width: none;
+}
+.set .bare {
   opacity: 0;
 }
 /* The close view, where the tag is. */
 .near {
   position: absolute;
-  inset: 0;
+  inset: 0 -3vw 0 0;
   opacity: 0;
   pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, #000 72%, #0000);
+  mask-image: linear-gradient(90deg, #000 72%, #0000);
 }
 .near[data-on] {
   opacity: 1;
@@ -442,7 +429,7 @@
   height: 100%;
   max-width: none;
   object-fit: cover;
-  object-position: 20% 56%;
+  object-position: 42% 50%;
 }
 .near span {
   position: absolute;
@@ -482,27 +469,34 @@
   display: contents;
 }
 .tell {
-  grid-row: 3;
+  grid-area: 3 / 2;
   position: relative;
-  margin-right: calc(var(--gut) + var(--phone) + var(--inset) + clamp(24px, 4vw, 80px));
-  padding: clamp(20px, 3.4vh, 40px) 0 clamp(24px, 5vh, 56px) var(--gut);
+  padding-right: clamp(28px, 3.6vw, 90px);
   display: grid;
-  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.08fr);
-  gap: clamp(12px, 2vh, 22px) clamp(24px, 3vw, 64px);
-  align-items: start;
+  align-content: start;
+  gap: clamp(12px, 2vh, 22px);
+}
+/* The words step aside while the camera crosses the room. */
+.tell > * {
+  transition: opacity 0.35s;
+}
+.stage[data-moving] .tell > *,
+.stage[data-moving] .set {
+  opacity: 0;
+  transition-duration: 0.15s;
 }
 .tell h2 {
-  grid-column: 1 / -1;
   font-size: min(var(--t2), max(27px, 4.7vh));
   line-height: 1.12;
 }
 .why .button {
-  margin-top: clamp(14px, 2.2vh, 24px);
+  margin-top: clamp(14px, 2.4vh, 26px);
 }
 .tell .way {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px clamp(16px, 1.8vw, 34px);
+  gap: 12px clamp(16px, 1.8vw, 34px);
+  margin-top: clamp(4px, 1.4vh, 18px);
   line-height: 1.35;
 }
 .way p {
@@ -550,10 +544,11 @@
   transform: translateY(-50%) rotate(-5deg);
 }
 .phone {
-  position: absolute;
+  position: relative;
+  grid-area: 1 / 3 / -1 / 4;
+  align-self: center;
   z-index: 1;
-  right: calc(var(--gut) + var(--inset));
-  top: calc(var(--top) * 0.62);
+  margin-right: calc(var(--gut) + clamp(0px, 1.4vw, 60px));
   width: var(--phone);
   aspect-ratio: 300 / 624;
   container-type: inline-size;
@@ -692,39 +687,36 @@
   color: var(--mark);
 }
 
-/* ---- The other pages, as four painted doors ---- */
-.doors {
+/* ---- The way into the other pages ---- */
+.onward {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-.door {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  min-height: clamp(480px, 66svh, 860px);
+  gap: clamp(24px, 3.4vw, 80px);
+  padding: var(--air) var(--gut);
+  background: linear-gradient(var(--ground), var(--deep));
   color: var(--on);
-  background: linear-gradient(90deg, var(--w0), var(--w1) 42%, var(--w2) 84%, color-mix(in srgb, var(--w2) 60%, var(--w3)));
+}
+.onward a {
+  display: block;
+  color: inherit;
   text-decoration: none;
-  overflow: hidden;
 }
-.door > div {
-  padding: clamp(36px, 6.4vh, 76px) clamp(20px, 2.4vw, 48px) 28px;
-}
-.door h2 {
+.onward h2 {
+  display: inline;
   font-size: var(--t3);
-  line-height: 1.15;
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.24em;
-  text-decoration-color: #0000;
-  transition: text-decoration-color 0.25s;
+  line-height: 1.5;
+  padding-bottom: 5px;
+  background: linear-gradient(var(--act), var(--act)) 0 100% / 34px 2px no-repeat;
+  transition: background-size 0.35s;
 }
-.door p {
-  margin-top: 12px;
+.onward a:is(:hover, :focus-visible) h2 {
+  background-size: 100% 2px;
 }
-.door:focus-visible {
-  outline-offset: -8px;
+.onward p {
+  margin-top: 16px;
+  max-width: 24em;
 }
+
 /* The left of the picture, where the piece and its card stand. */
 .doorway {
   display: block;
@@ -746,22 +738,6 @@
   max-width: none;
   transform-origin: 40% 100%;
   transition: transform 0.9s cubic-bezier(0.2, 0.7, 0.1, 1);
-}
-.door[data-side="right"] {
-  background: linear-gradient(90deg, var(--w1) -20%, var(--w2) 17%, var(--w3) 58%, var(--w4));
-}
-.door[data-side="right"] img {
-  left: auto;
-  right: 0;
-  transform-origin: 60% 100%;
-}
-@media (hover: hover) {
-  .door:hover h2 {
-    text-decoration-color: currentColor;
-  }
-  .door:hover img {
-    transform: scale(1.035);
-  }
 }
 
 /* ---- The first screen of the other pages: the piece on one side, the words on the bare wall ---- */
@@ -1341,6 +1317,22 @@
 }
 
 /* ---- Narrow or tall screens: the same rooms, one thing under the other ---- */
+/* Small laptops: the words wrap more, so they start higher. */
+@media (min-width: 1100px) and (max-width: 1279px) {
+  .stage {
+    grid-template-rows: calc(var(--high) * 0.07) auto minmax(0, 1fr);
+  }
+  .why .button {
+    padding-inline: 14px;
+    white-space: nowrap;
+  }
+}
+@media (min-width: 1100px) and (max-height: 719px) {
+  .place {
+    right: 11%;
+    left: calc(var(--gut) + 28px);
+  }
+}
 @media (max-aspect-ratio: 29/20), (max-width: 1099px) {
   .page {
     --t1: clamp(35px, 5.4vw, 64px);
@@ -1349,15 +1341,12 @@
     --t4: clamp(20px, 2.4vw, 28px);
     --air: clamp(64px, 9vw, 112px);
   }
-  .hero {
-    height: auto;
-    min-height: min(100svh, 172vw);
-    background: linear-gradient(90deg, var(--tall-w0), var(--tall-w1) 25%, var(--tall-w2) 50%, var(--tall-w3) 75%, var(--tall-w4));
-  }
   .intro {
     grid-template-columns: minmax(0, 1fr);
     gap: 14px;
-    padding-top: calc(var(--nav) + clamp(4px, 2vw, 40px));
+    height: auto;
+    min-height: clamp(256px, 32svh, 400px);
+    padding-top: calc(var(--nav) + clamp(0px, 1.4vw, 32px));
   }
   .intro h1 {
     max-width: 12em;
@@ -1365,54 +1354,66 @@
   .intro .button {
     display: none;
   }
-  .shelf {
-    position: relative;
-    left: auto;
-    bottom: auto;
-    width: 100%;
-    aspect-ratio: auto;
-    transform: none;
-    margin-top: auto;
-    background: linear-gradient(90deg, var(--tall-f0), var(--tall-f1) 25%, var(--tall-f2) 50%, var(--tall-f3) 75%, var(--tall-f4));
+  /* A group in depth: two at the back, three in front. */
+  .world {
+    inset: clamp(256px, 32svh, 400px) 0 auto;
+    height: calc(100svh - clamp(256px, 32svh, 400px) - 84px);
+    transform-origin: 40% 20%;
   }
-  .shelf picture {
-    height: auto;
-    -webkit-mask-image: none;
-    mask-image: none;
+  .world .cut {
+    --u: min(1cqh, 1.3cqw);
   }
-  .shelf img {
-    height: auto;
-  }
+  .scene [data-piece="painting"] { --x: 74; --y: 56; --tall: 39; }
+  .scene [data-piece="gown"] { --x: 36; --y: 70; --tall: 57; }
+  .scene [data-piece="bag"] { --x: 76; --y: 87; --tall: 35; }
+  .scene [data-piece="book"] { --x: 17.5; --y: 95; --tall: 34; }
+  .scene [data-piece="ring"] { --x: 47; --y: 98; --tall: 24; }
   .picks {
+    top: calc(100svh - 76px);
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    position: relative;
-    margin-top: -6vw;
-    padding: 0 calc(var(--gut) - 6px) clamp(20px, 4vw, 40px);
+    padding: 0 calc(var(--gut) - 6px);
   }
   .picks button {
     position: static;
+    transform: none;
     padding: 0;
-    min-height: 56px;
-    align-items: center;
     font-size: clamp(16px, 2.2vw, 22px);
   }
 
   .stage {
-    --pic: min(66vw, 62svh);
-    --top: clamp(20px, 4vw, 48px);
+    --pic: clamp(400px, 60svh, 760px);
+    display: block;
     height: auto;
-    grid-template-rows: var(--top) var(--pic) auto auto;
     padding-bottom: var(--air);
+    background: linear-gradient(#0000 calc(var(--pic) - 70px), var(--ground) calc(var(--pic) - 10px));
   }
-  /* The names stand under the picture here, so they do not repeat the row that ends the first screen. */
+  .picture {
+    height: var(--pic);
+  }
+  .place {
+    inset: 5% 15% 13% 4%;
+  }
+  .set {
+    left: auto;
+    right: -34vw;
+    bottom: 1%;
+    width: min(142vw, 100svh);
+  }
+  .near {
+    inset: 0;
+    -webkit-mask-image: linear-gradient(#000 78%, #0000);
+    mask-image: linear-gradient(#000 78%, #0000);
+  }
+  .near img {
+    object-position: 56% 50%;
+  }
   .tabs {
-    grid-row: 3;
-    margin-top: 10px;
-    justify-self: stretch;
+    position: relative;
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 0;
+    margin: 0;
     padding: 0 calc(var(--gut) - 6px);
   }
   .tabs button {
@@ -1424,7 +1425,6 @@
     background-size: 48px 2px;
   }
   .lower {
-    grid-row: 4;
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
     gap: clamp(28px, 5vw, 56px);
@@ -1432,10 +1432,8 @@
     position: relative;
   }
   .tell {
-    grid-row: auto;
-    margin: 0;
+    grid-area: auto;
     padding: 0;
-    grid-template: none / minmax(0, 1fr);
     align-content: start;
     gap: 20px;
   }
@@ -1467,8 +1465,9 @@
   }
   /* The reader is holding the phone here, so the page is simply a page. */
   .phone {
-    position: relative;
-    inset: auto;
+    grid-area: auto;
+    align-self: stretch;
+    margin: 0;
     width: auto;
     aspect-ratio: auto;
   }
@@ -1577,14 +1576,8 @@
     height: calc(1.5em + 12px);
   }
 
-  .doors {
+  .onward {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .door {
-    min-height: 0;
-  }
-  .door > div {
-    padding: clamp(24px, 4vw, 44px) clamp(16px, 3vw, 36px) 12px;
   }
 
   .opening {
@@ -1745,8 +1738,12 @@
   .way button {
     flex: 1 1 0;
   }
-  .door p {
-    display: none;
+  .onward {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 34px;
+  }
+  .onward p {
+    margin-top: 10px;
   }
   .page :is(.closing, .opening, .plainTop) .button {
     width: 100%;
