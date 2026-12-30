@@ -6,7 +6,7 @@ export function LandingNav() {
   return (
     <nav className={s.nav} aria-label="Main">
       <Link href="/" className={s.logo}>
-        <Wordmark height={22} withIcon />
+        <Wordmark height={26} withIcon />
       </Link>
       <div>
         <a className={s.quiet} href="#sure">How to be sure</a>

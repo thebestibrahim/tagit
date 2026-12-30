@@ -32,8 +32,8 @@ export default function LandingPage() {
           <div className={s.intro}>
             <h1>Know that it is real, who made it and who has owned it</h1>
             <div>
-              <p>Every piece here has its own page. Hold your phone to its tag or its card and the page opens. Choose one and see.</p>
-              <Link className={s.button} href="/auth/register">Apply for access</Link>
+              <p>Every piece here has its own page. Lay its card on your phone, or hold your phone to its tag, and the page opens. Choose one and see.</p>
+              <Link className={s.button} href="/auth/register">Apply as a maker</Link>
             </div>
           </div>
         </Showcase>

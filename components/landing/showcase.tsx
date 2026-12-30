@@ -1,10 +1,11 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { flushSync } from "react-dom";
 import { TagitMarkGlyph } from "@/components/ui/TagitMarkGlyph";
 import type { DepthScene } from "./depth-scene";
+import { meet, type Cast, type Way } from "./meeting";
 import { Cropped, PiecePage } from "./piece-page";
 import { ORDER, PIECES, type Piece, type PieceKey } from "./pieces";
 import s from "./landing.module.css";
@@ -17,9 +18,21 @@ const isStacked = () => media("(max-aspect-ratio: 29/20), (max-width: 1099px)");
 
 const colours = (piece: Piece) => ({ "--house": piece.house, "--on": piece.on }) as CSSProperties;
 
+/** The phone before anything has touched it. */
+function Shut({ ref }: { ref: Ref<SVGSVGElement> }) {
+  return (
+    <div className={s.shut} aria-hidden>
+      <svg viewBox="0 0 307 307" ref={ref}>
+        <TagitMarkGlyph cx={153.5} cy={153.5} size={307} />
+      </svg>
+    </div>
+  );
+}
+
 /**
  * The first two screens. Five pieces to choose from, then the chosen one with
- * its story, its tag or card, and the page a phone opens, all at once.
+ * its story and the page a phone opens. The card comes to the phone; the phone
+ * goes to the tag.
  */
 export function Showcase({ children }: { children: ReactNode }) {
   const [now, setNow] = useState<PieceKey>("ring");
@@ -39,6 +52,20 @@ export function Showcase({ children }: { children: ReactNode }) {
   const shell = useRef<HTMLDivElement>(null);
   const leaf = useRef<HTMLElement>(null);
   const mark = useRef<SVGSVGElement>(null);
+  // On narrow screens the page is laid out in full, so a small phone stands in the picture instead.
+  const hand = useRef<HTMLDivElement>(null);
+  const handShell = useRef<HTMLDivElement>(null);
+  const handLeaf = useRef<HTMLDivElement>(null);
+  const handMark = useRef<SVGSVGElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const shade = useRef<HTMLElement>(null);
+  const stand = useRef<HTMLImageElement>(null);
+  const near = useRef<HTMLDivElement>(null);
+  const ring = useRef<HTMLSpanElement>(null);
+  const running = useRef<Animation[]>([]);
+  const turn = useRef(0);
+  /** For people who prefer no movement: the close view of the tag simply shows. */
+  const [close, setClose] = useState(false);
   const newest = useRef<HTMLLIElement>(null);
   const scene = useRef<DepthScene | null>(null);
   const met = useRef(false);
@@ -46,37 +73,37 @@ export function Showcase({ children }: { children: ReactNode }) {
   const piece: Piece = PIECES[now];
   const warm = (key: PieceKey) => setLoaded((have) => (have.includes(key) ? have : [...have, key]));
 
-  /** The phone goes to the card, touches it, and comes back with the page open. */
-  const touch = useCallback((arriving: boolean) => {
-    const [body, page, glyph, box, home] = [shell.current, leaf.current, mark.current, set.current, phone.current];
-    if (!body || !page || !glyph || !box || !home || isCalm()) return;
-    for (const el of [body, page, glyph]) el.getAnimations().forEach((a) => a.cancel());
-    let there = "translateY(18px)";
-    if (!isStacked()) {
-      const a = box.getBoundingClientRect();
-      const b = home.getBoundingClientRect();
-      const wide = Math.max(a.width, (a.height * 16) / 9);
-      there = `translate(${a.left + wide * 0.555 - b.left - b.width * 0.3}px, ${a.top + a.height * 0.74 - b.top}px) rotate(-7deg)`;
-    }
-    const duration = 1900;
-    body.animate(
-      [
-        { transform: arriving ? "translate(24px, 110%)" : "none" },
-        { transform: there, offset: 0.42, easing: "linear" },
-        { transform: there, offset: 0.56, easing: EASE },
-        { transform: "none" },
-      ],
-      { duration, easing: EASE, fill: "backwards" },
-    );
-    page.animate(
-      [{ clipPath: "circle(0 at 50% 50%)" }, { clipPath: "circle(0 at 50% 50%)", offset: 0.56, easing: EASE }, { clipPath: "circle(120% at 50% 50%)" }],
-      { duration, fill: "backwards" },
-    );
-    glyph.animate(
-      [{ transform: "scale(1)" }, { transform: "scale(1)", offset: 0.42 }, { transform: "scale(1.28)", offset: 0.5 }, { transform: "scale(1)", offset: 0.6 }, { transform: "scale(1)" }],
-      { duration },
-    );
+  /** Plays the card coming to the phone, or the phone going to the tag, and then the page opens. */
+  const play = useCallback(async (key: PieceKey, way: Way, arriving: boolean) => {
+    const mine = ++turn.current;
+    running.current.forEach((a) => a.cancel());
+    running.current = [];
+    scene.current?.hold(false);
+    const { tag }: Piece = PIECES[key];
+    setClose(isCalm() && way === "tag" && met.current && !arriving);
+    if (isCalm()) return;
+    const small = isStacked();
+    const [home, body, glyph, page] = small ? [hand, handShell, handMark, handLeaf].map((ref) => ref.current) : [phone, shell, mark, leaf].map((ref) => ref.current);
+    const cast = { stage: stage.current, frame: frame.current, set: set.current, home, body, mark: glyph, card: card.current, shade: shade.current, empty: stand.current, close: near.current, ring: ring.current, page, sheet: leaf.current };
+    if (Object.values(cast).some((el) => !el)) return;
+
+    // The page stays shut until its pictures are here. On a very slow line it just opens.
+    stage.current?.setAttribute("data-shut", "");
+    const wanted = way === "card" ? [stand.current, card.current?.querySelector("img")] : [near.current?.querySelector("img")];
+    let ready = false;
+    await Promise.race([
+      Promise.all(wanted.map((image) => image?.decode())).then(() => { ready = true; }, () => {}),
+      new Promise((done) => setTimeout(done, 1800)),
+    ]);
+    if (mine !== turn.current) return;
+    stage.current?.removeAttribute("data-shut");
+    if (!ready) return;
+    if (way === "card") scene.current?.hold(true);
+    running.current = meet(way, cast as Cast, { arriving, small, spot: tag?.spot });
+    await Promise.allSettled(running.current.map((a) => a.finished));
+    if (mine === turn.current) scene.current?.hold(false);
   }, []);
+  useEffect(() => () => { turn.current++; }, []);
 
   function show(key: PieceKey) {
     setNow(key);
@@ -86,8 +113,9 @@ export function Showcase({ children }: { children: ReactNode }) {
 
   function choose(key: PieceKey) {
     if (key === now) return;
-    show(key);
-    touch(false);
+    met.current = true;
+    flushSync(() => show(key));
+    play(key, PIECES[key].first, false);
   }
 
   /** From the first screen: the chosen window grows into the full picture. */
@@ -98,7 +126,7 @@ export function Showcase({ children }: { children: ReactNode }) {
       (isStacked() ? frame.current : stage.current)?.scrollIntoView({ behavior: "instant", block: "start" });
     };
     const settle = () => {
-      touch(true);
+      play(key, PIECES[key].first, true);
       tabs.current[key]?.focus({ preventScroll: true });
     };
     const from = windows.current[key]?.querySelector("img");
@@ -145,7 +173,7 @@ export function Showcase({ children }: { children: ReactNode }) {
     if (!isCalm()) newest.current.animate([{ transform: "translateX(100%)" }, { transform: "none" }], { duration: 700, easing: EASE });
   }, [bought]);
 
-  // Someone who only scrolls sees the phone touch the card once, as they arrive.
+  // Someone who only scrolls sees it happen once, as they arrive.
   useEffect(() => {
     const target = frame.current;
     if (!target) return;
@@ -153,7 +181,7 @@ export function Showcase({ children }: { children: ReactNode }) {
       ([entry]) => {
         if (entry.isIntersecting && !met.current) {
           met.current = true;
-          touch(true);
+          play("ring", PIECES.ring.first, true);
         }
         if (met.current) arrive.disconnect();
       },
@@ -161,7 +189,7 @@ export function Showcase({ children }: { children: ReactNode }) {
     );
     arrive.observe(target);
     return () => arrive.disconnect();
-  }, [touch]);
+  }, [play]);
 
   // On screens wider than the picture, its bare wall fades into the backdrop.
   useEffect(() => {
@@ -215,8 +243,10 @@ export function Showcase({ children }: { children: ReactNode }) {
           const p: Piece = PIECES[key];
           return (
             <button key={key} type="button" className={s.window} style={colours(p)} ref={(el) => { windows.current[key] = el; }} onClick={() => open(key)} onPointerEnter={() => warm(key)} onFocus={() => warm(key)}>
-              <Image src={p.image} alt={p.alt} quality={90} loading="eager" fetchPriority={key === "ring" ? "high" : undefined} sizes="(max-width: 699px) 92vw, (max-width: 1099px) 90vw, 54vw" />
-              <span>{p.label}</span>
+              <span className={s.pane}>
+                <Image src={p.image} alt={p.alt} quality={90} loading="eager" fetchPriority={key === "ring" ? "high" : undefined} sizes="(max-width: 699px) 92vw, (max-width: 1099px) 90vw, 54vw" />
+              </span>
+              <span className={s.name}>{p.label}</span>
             </button>
           );
         })}
@@ -242,6 +272,25 @@ export function Showcase({ children }: { children: ReactNode }) {
               />
             ))}
             <canvas ref={canvas} aria-hidden />
+            <div className={s.drawn}>
+              <Image key={now} ref={stand} className={s.bare} src={piece.stand} alt="" quality={90} sizes="(max-width: 1099px) 70vw, 58vw" />
+            </div>
+          </div>
+          <div className={s.near} ref={near} data-on={close || undefined}>
+            {piece.tag && <Image key={now} src={piece.tag.image} alt={close ? piece.tag.alt : ""} quality={90} sizes="100vw" />}
+            <span ref={ring} />
+          </div>
+          <div className={s.hand} ref={hand} aria-hidden>
+            <div className={s.shell} ref={handShell}>
+              <div className={s.glass}>
+                <Shut ref={handMark} />
+                <div className={s.peek} ref={handLeaf}>
+                  <strong>Authentic</strong>
+                  <Cropped className={s.shot} image={piece.image} crop={piece.thumb} sizes="400px" />
+                  <i /><i /><i />
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -254,26 +303,38 @@ export function Showcase({ children }: { children: ReactNode }) {
                 : piece.why}
             </p>
             <div className={s.way}>
-              <Cropped className={s.close} image={piece.close.image} crop={piece.close.crop} alt={piece.close.alt} sizes={`${Math.round(parseFloat(piece.close.crop.width) * 1.12)}px`} />
-              <p>{piece.way}</p>
+              <p>{piece.tag ? "Two ways to open its page" : "Too small for a tag, so it has a card"}</p>
+              {piece.tag && (
+                <button type="button" onClick={() => play(now, "tag", false)}>
+                  <Cropped className={s.close} image={piece.tag.image} crop={piece.tag.thumb} sizes="480px" />
+                  <span>{piece.tag.label}</span>
+                </button>
+              )}
+              <button type="button" onClick={() => play(now, "card", false)}>
+                <span className={s.close}>
+                  <Image className={s.loose} src={piece.card} alt="" sizes="100px" />
+                </span>
+                <span>The card beside it</span>
+              </button>
             </div>
             <button className={s.button} type="button" onClick={pass}>
-              {bought ? "Go back" : "Make it yours"}
+              {bought ? "Go back" : "See it change hands"}
             </button>
           </div>
 
           <div className={s.phone} ref={phone}>
             <div className={s.shell} ref={shell}>
               <div className={s.glass}>
-                <div className={s.shut} aria-hidden>
-                  <svg viewBox="0 0 307 307" ref={mark}>
-                    <TagitMarkGlyph cx={153.5} cy={153.5} size={307} />
-                  </svg>
-                </div>
+                <Shut ref={mark} />
                 <PiecePage piece={piece} bought={bought} ref={leaf} newest={newest} />
               </div>
             </div>
           </div>
+        </div>
+
+        <div className={s.courier} ref={card} aria-hidden>
+          <i ref={shade} />
+          <Image key={now} src={piece.card} alt="" quality={90} sizes="(max-width: 1099px) 170px, 380px" />
         </div>
 
         <div className={s.tabs} role="group" aria-label="Choose another piece" onKeyDown={onKeyDown}>
