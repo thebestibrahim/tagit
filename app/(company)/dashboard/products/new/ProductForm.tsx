@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useState, useRef, useMemo } from "react";
-import { PHOTO_ACCEPT, preparePhotos } from "@/lib/photo";
+import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Loader2, ImagePlus, X, Search } from "lucide-react";
+import { Loader2, X, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { PhoneButton, PhoneDialog, usePhonePhotos } from "@/components/company/PhonePhotos";
+import { PhoneDialog, usePhonePhotos } from "@/components/company/PhonePhotos";
+import ProductPhotos, { useProductPhotos } from "@/components/company/ProductPhotos";
 import View3DEditor, { useView3D } from "@/components/company/View3DEditor";
 import { INDUSTRY_FIELDS, groupFields } from "@/lib/industry-fields";
 import type { FieldDef } from "@/lib/industry-fields";
@@ -18,7 +18,6 @@ const CURRENCIES = [
 ] as const;
 
 type Item = { id: string; short_id: string; token: string };
-type ImageEntry = { file: File; preview: string };
 
 export type ProductDefaults = {
   name: string;
@@ -28,8 +27,6 @@ export type ProductDefaults = {
   photos: string[];
   view3d: View3D | null;
 };
-
-const MAX_PHOTOS = 5;
 
 export default function ProductForm({
   tags,
@@ -56,16 +53,10 @@ export default function ProductForm({
       : "NGN"
   );
   const [fields, setFields] = useState<Record<string, string>>(defaults?.fields ?? {});
-  // Photos already uploaded on the source product (duplicate flow). They reuse
-  // the same storage URLs; new uploads are appended on submit.
-  const [existingPhotos, setExistingPhotos] = useState<string[]>(defaults?.photos ?? []);
-  const [images, setImages] = useState<ImageEntry[]>([]);
-  const [preparing, setPreparing] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  // Duplicating a product starts with its photos, which reuse the same addresses.
+  const photos = useProductPhotos(defaults?.photos ?? []);
 
   const view = useView3D(defaults?.view3d, industry);
-
-  const photoCount = existingPhotos.length + images.length;
 
   const industryFields = INDUSTRY_FIELDS[industry] ?? [];
   const grouped = groupFields(industryFields);
@@ -81,54 +72,7 @@ export default function ProductForm({
     setFields((f) => ({ ...f, [key]: value }));
   }
 
-  const phone = usePhonePhotos({ name, room: Math.max(0, MAX_PHOTOS - photoCount), view: view.forPhone });
-  const { register } = phone;
-  useEffect(() =>
-    register("gallery", (_, file) => {
-      if (photoCount >= MAX_PHOTOS) return false;
-      setImages((prev) => [...prev, { file, preview: URL.createObjectURL(file) }]);
-      return true;
-    })
-  );
-
-  async function handleFiles(files: FileList | null) {
-    const picked = Array.from(files ?? []);
-    if (fileInputRef.current) fileInputRef.current.value = "";
-    if (picked.length === 0) return;
-    setPreparing(true);
-    const { ready, failed } = await preparePhotos(picked, MAX_PHOTOS - photoCount);
-    setImages((prev) => [...prev, ...ready.map((file) => ({ file, preview: URL.createObjectURL(file) }))]);
-    if (failed.length > 0) toast.error(`We couldn't open ${failed.join(", ")}. Try saving it as a JPG first.`);
-    setPreparing(false);
-  }
-
-  function removeExistingPhoto(index: number) {
-    setExistingPhotos((prev) => prev.filter((_, i) => i !== index));
-  }
-
-  function removeImage(index: number) {
-    setImages((prev) => {
-      URL.revokeObjectURL(prev[index].preview);
-      return prev.filter((_, i) => i !== index);
-    });
-  }
-
-  async function uploadImages(): Promise<string[]> {
-    if (images.length === 0) return [];
-    const urls: string[] = [];
-
-    // Upload through the server route so each image is validated by its real
-    // bytes (rejects non-images / SVG) before it reaches the public bucket.
-    for (const { file } of images) {
-      const form = new FormData();
-      form.append("file", file);
-      const res = await fetch("/api/company/products/upload-image", { method: "POST", body: form });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error ?? "Upload failed");
-      urls.push(json.url);
-    }
-    return urls;
-  }
+  const phone = usePhonePhotos({ name, room: photos.room, view: view.forPhone });
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -139,7 +83,7 @@ export default function ProductForm({
     let view3d: View3D | undefined;
     try {
       view3d = await view.save();
-      photoUrls = await uploadImages();
+      photoUrls = await photos.save();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Image upload failed.");
       setLoading(false);
@@ -156,7 +100,7 @@ export default function ProductForm({
         industry_fields: fields,
         retail_price: price ? parseFloat(price) : null,
         currency,
-        photos: [...existingPhotos, ...photoUrls],
+        photos: photoUrls,
         ...(view3d ? { view_3d: view3d } : {}),
       }),
     });
@@ -335,132 +279,7 @@ export default function ProductForm({
         </div>
       </div>
 
-      {/* Photos */}
-      <div className="card-raised rounded-xl p-6">
-        <div className="mb-4 flex items-start justify-between gap-4">
-          <div>
-            <h2 className="text-body font-semibold mb-1" style={{ color: "var(--color-charcoal)" }}>Product photos</h2>
-            <p className="text-body-sm" style={{ color: "var(--color-slate)" }}>Up to 5 images. First image shown on the scan page.</p>
-          </div>
-          <PhoneButton phone={phone} disabled={loading} />
-        </div>
-        <div className="flex flex-wrap gap-3">
-          {existingPhotos.map((url, i) => (
-            <div
-              key={`existing-${i}`}
-              style={{
-                position: "relative",
-                width: "96px",
-                height: "96px",
-                borderRadius: "var(--radius-md)",
-                overflow: "hidden",
-                border: "1px solid var(--color-cream)",
-              }}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element -- existing public URL carried over from the source product */}
-              <img
-                src={url}
-                alt=""
-                style={{ width: "100%", height: "100%", objectFit: "cover" }}
-              />
-              <button
-                type="button"
-                onClick={() => removeExistingPhoto(i)}
-                style={{
-                  position: "absolute",
-                  top: "4px",
-                  right: "4px",
-                  width: "20px",
-                  height: "20px",
-                  borderRadius: "50%",
-                  backgroundColor: "rgba(10,10,11,0.7)",
-                  border: "none",
-                  cursor: "pointer",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <X size={11} color="#fff" />
-              </button>
-            </div>
-          ))}
-
-          {images.map((img, i) => (
-            <div
-              key={i}
-              style={{
-                position: "relative",
-                width: "96px",
-                height: "96px",
-                borderRadius: "var(--radius-md)",
-                overflow: "hidden",
-                border: "1px solid var(--color-cream)",
-              }}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element -- blob URL from file input, incompatible with next/image */}
-              <img
-                src={img.preview}
-                alt=""
-                style={{ width: "100%", height: "100%", objectFit: "cover" }}
-              />
-              <button
-                type="button"
-                onClick={() => removeImage(i)}
-                style={{
-                  position: "absolute",
-                  top: "4px",
-                  right: "4px",
-                  width: "20px",
-                  height: "20px",
-                  borderRadius: "50%",
-                  backgroundColor: "rgba(10,10,11,0.7)",
-                  border: "none",
-                  cursor: "pointer",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <X size={11} color="#fff" />
-              </button>
-            </div>
-          ))}
-
-          {photoCount < MAX_PHOTOS && (
-            <button
-              type="button"
-              disabled={preparing}
-              onClick={() => fileInputRef.current?.click()}
-              style={{
-                width: "96px",
-                height: "96px",
-                borderRadius: "var(--radius-md)",
-                border: "2px dashed var(--color-stone)",
-                backgroundColor: "var(--color-smoke)",
-                cursor: "pointer",
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: "4px",
-              }}
-            >
-              {preparing ? <Loader2 size={20} className="animate-spin" style={{ color: "var(--color-mist)" }} /> : <ImagePlus size={20} style={{ color: "var(--color-mist)" }} />}
-              <span style={{ fontSize: "11px", color: "var(--color-mist)" }}>{preparing ? "Preparing" : "Add photo"}</span>
-            </button>
-          )}
-        </div>
-
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept={PHOTO_ACCEPT}
-          multiple
-          style={{ display: "none" }}
-          onChange={(e) => handleFiles(e.target.files)}
-        />
-      </div>
+      <ProductPhotos state={photos} phone={phone} disabled={loading} />
 
       {/* 3D view */}
       <View3DEditor view={view} name={name} phone={phone} disabled={loading} />
@@ -492,7 +311,7 @@ export default function ProductForm({
 
       <button
         type="submit"
-        disabled={loading || preparing || phone.arriving || selectedIds.length === 0}
+        disabled={loading || photos.busy || phone.arriving || selectedIds.length === 0}
         className="flex items-center gap-2 px-6 py-3 rounded-lg font-medium text-body-sm"
         style={{
           backgroundColor: loading || selectedIds.length === 0 ? "var(--color-stone)" : "var(--color-onyx)",

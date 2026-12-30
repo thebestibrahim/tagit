@@ -1,14 +1,13 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
-import { PHOTO_ACCEPT, preparePhotos } from "@/lib/photo";
-import Image from "next/image";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Loader2, ImagePlus, X } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { PhoneButton, PhoneDialog, usePhonePhotos } from "@/components/company/PhonePhotos";
+import { PhoneDialog, usePhonePhotos } from "@/components/company/PhonePhotos";
+import ProductPhotos, { useProductPhotos } from "@/components/company/ProductPhotos";
 import View3DEditor, { useView3D } from "@/components/company/View3DEditor";
 import { INDUSTRY_FIELDS, groupFields } from "@/lib/industry-fields";
 import type { FieldDef } from "@/lib/industry-fields";
@@ -17,9 +16,6 @@ import type { View3D } from "@/lib/item-view/sides";
 const CURRENCIES = [
   "NGN", "USD", "EUR", "GBP", "AED", "CHF", "JPY", "CAD", "AUD", "CNY",
 ] as const;
-
-type ExistingPhoto = { url: string; toDelete?: boolean };
-type NewPhoto = { file: File; preview: string };
 
 export default function EditProductForm({
   product,
@@ -46,88 +42,33 @@ export default function EditProductForm({
       : "NGN"
   );
   const [fields, setFields] = useState<Record<string, string>>(product.industry_fields ?? {});
-  const [existing, setExisting] = useState<ExistingPhoto[]>(
-    (product.photos ?? []).map((url) => ({ url }))
-  );
-  const [newPhotos, setNewPhotos] = useState<NewPhoto[]>([]);
-  const [preparing, setPreparing] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const photos = useProductPhotos(product.photos ?? []);
 
   const view = useView3D(product.view3d, industry);
 
   const industryFields = INDUSTRY_FIELDS[industry] ?? [];
   const grouped = groupFields(industryFields);
-  const totalPhotos = existing.filter((p) => !p.toDelete).length + newPhotos.length;
 
   function setField(key: string, value: string) {
     setFields((f) => ({ ...f, [key]: value }));
   }
 
-  const phone = usePhonePhotos({ name, room: Math.max(0, 5 - totalPhotos), view: view.forPhone });
-  const { register } = phone;
-  useEffect(() =>
-    register("gallery", (_, file) => {
-      if (totalPhotos >= 5) return false;
-      setNewPhotos((prev) => [...prev, { file, preview: URL.createObjectURL(file) }]);
-      return true;
-    })
-  );
-
-  async function handleFiles(files: FileList | null) {
-    const picked = Array.from(files ?? []);
-    if (fileInputRef.current) fileInputRef.current.value = "";
-    if (picked.length === 0) return;
-    setPreparing(true);
-    const { ready, failed } = await preparePhotos(picked, 5 - totalPhotos);
-    setNewPhotos((prev) => [...prev, ...ready.map((file) => ({ file, preview: URL.createObjectURL(file) }))]);
-    if (failed.length > 0) toast.error(`We couldn't open ${failed.join(", ")}. Try saving it as a JPG first.`);
-    setPreparing(false);
-  }
-
-  function removeExisting(index: number) {
-    setExisting((prev) => prev.map((p, i) => i === index ? { ...p, toDelete: true } : p));
-  }
-
-  function removeNew(index: number) {
-    setNewPhotos((prev) => {
-      URL.revokeObjectURL(prev[index].preview);
-      return prev.filter((_, i) => i !== index);
-    });
-  }
-
-  async function uploadNewPhotos(): Promise<string[]> {
-    if (newPhotos.length === 0) return [];
-    const urls: string[] = [];
-    // Server-validated upload (real-bytes check) instead of a direct-to-storage
-    // upload, so disguised files can't reach the public bucket.
-    for (const { file } of newPhotos) {
-      const form = new FormData();
-      form.append("file", file);
-      const res = await fetch("/api/company/products/upload-image", { method: "POST", body: form });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error ?? "Upload failed");
-      urls.push(json.url);
-    }
-    return urls;
-  }
+  const phone = usePhonePhotos({ name, room: photos.room, view: view.forPhone });
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
 
-    let newUrls: string[] = [];
+    let photoUrls: string[] = [];
     let view3d: View3D | undefined;
     try {
       view3d = await view.save();
-      newUrls = await uploadNewPhotos();
+      photoUrls = await photos.save();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Image upload failed.");
       setLoading(false);
       return;
     }
-
-    const keptUrls = existing.filter((p) => !p.toDelete).map((p) => p.url);
-    const photos = [...keptUrls, ...newUrls];
 
     const res = await fetch(`/api/company/products/${product.id}`, {
       method: "PATCH",
@@ -137,7 +78,7 @@ export default function EditProductForm({
         retail_price: price ? parseFloat(price) : null,
         currency,
         industry_fields: fields,
-        photos,
+        photos: photoUrls,
         ...(view3d ? { view_3d: view3d } : {}),
       }),
     });
@@ -228,43 +169,7 @@ export default function EditProductForm({
         </div>
       </div>
 
-      {/* Photos */}
-      <div className="card-raised rounded-xl p-6">
-        <div className="mb-4 flex items-start justify-between gap-4">
-          <div>
-            <h2 className="text-body font-semibold mb-1" style={{ color: "var(--color-charcoal)" }}>Product photos</h2>
-            <p className="text-body-sm" style={{ color: "var(--color-slate)" }}>Up to 5 images. First image shown on the scan page.</p>
-          </div>
-          <PhoneButton phone={phone} disabled={loading} />
-        </div>
-        <div className="flex flex-wrap gap-3">
-          {existing.filter((p) => !p.toDelete).map((img, i) => (
-            <div key={i} style={{ position: "relative", width: "96px", height: "96px", borderRadius: "var(--radius-md)", overflow: "hidden", border: "1px solid var(--color-cream)" }}>
-              <Image src={img.url} alt="" fill style={{ objectFit: "cover" }} />
-              <button type="button" onClick={() => removeExisting(i)} style={{ position: "absolute", top: "4px", right: "4px", width: "20px", height: "20px", borderRadius: "50%", backgroundColor: "rgba(10,10,11,0.7)", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                <X size={11} color="#fff" />
-              </button>
-            </div>
-          ))}
-          {newPhotos.map((img, i) => (
-            <div key={`new-${i}`} style={{ position: "relative", width: "96px", height: "96px", borderRadius: "var(--radius-md)", overflow: "hidden", border: "2px solid var(--color-gold)" }}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- blob URL from file input, incompatible with next/image */}
-              <img src={img.preview} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-              <button type="button" onClick={() => removeNew(i)} style={{ position: "absolute", top: "4px", right: "4px", width: "20px", height: "20px", borderRadius: "50%", backgroundColor: "rgba(10,10,11,0.7)", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                <X size={11} color="#fff" />
-              </button>
-            </div>
-          ))}
-          {totalPhotos < 5 && (
-            <button type="button" disabled={preparing}
-              onClick={() => fileInputRef.current?.click()} style={{ width: "96px", height: "96px", borderRadius: "var(--radius-md)", border: "2px dashed var(--color-stone)", backgroundColor: "var(--color-smoke)", cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "4px" }}>
-              {preparing ? <Loader2 size={20} className="animate-spin" style={{ color: "var(--color-mist)" }} /> : <ImagePlus size={20} style={{ color: "var(--color-mist)" }} />}
-              <span style={{ fontSize: "11px", color: "var(--color-mist)" }}>{preparing ? "Preparing" : "Add photo"}</span>
-            </button>
-          )}
-        </div>
-        <input ref={fileInputRef} type="file" accept={PHOTO_ACCEPT} multiple style={{ display: "none" }} onChange={(e) => handleFiles(e.target.files)} />
-      </div>
+      <ProductPhotos state={photos} phone={phone} disabled={loading} />
 
       {/* 3D view */}
       <View3DEditor view={view} name={name} phone={phone} disabled={loading} />
@@ -289,7 +194,7 @@ export default function EditProductForm({
       ))}
 
       <div className="flex items-center gap-3">
-        <button type="submit" disabled={loading || preparing || phone.arriving} className="flex items-center gap-2 px-6 py-3 rounded-lg font-medium text-body-sm" style={{ backgroundColor: loading ? "var(--color-stone)" : "var(--color-onyx)", color: "var(--color-pearl)", border: "none", cursor: loading ? "not-allowed" : "pointer" }}>
+        <button type="submit" disabled={loading || photos.busy || phone.arriving} className="flex items-center gap-2 px-6 py-3 rounded-lg font-medium text-body-sm" style={{ backgroundColor: loading ? "var(--color-stone)" : "var(--color-onyx)", color: "var(--color-pearl)", border: "none", cursor: loading ? "not-allowed" : "pointer" }}>
           {loading && <Loader2 size={14} className="animate-spin" />}
           {loading ? "Saving…" : "Save changes"}
         </button>

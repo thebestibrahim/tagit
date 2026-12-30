@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { clearBackground } from "@/lib/item-view/cutout";
+import { clearBackground } from "@/lib/cutout/plain";
 import { facing, matchGains, rowSpans, signedDistance, splitBody } from "@/lib/item-view/engine";
 
 function photo(w: number, h: number, item: [number, number, number, number] | null) {

@@ -24,6 +24,18 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   serverExternalPackages: ["@react-pdf/renderer"],
+  // The cutout model and the one build of its runtime our servers can use. The
+  // runtime ships for every platform, which together is over the size limit.
+  outputFileTracingIncludes: {
+    "/api/company/cutout": ["./models/cutout.onnx", "./node_modules/onnxruntime-node/bin/napi-v6/linux/x64/libonnxruntime.so*"],
+  },
+  outputFileTracingExcludes: {
+    "/api/company/cutout": [
+      "./node_modules/onnxruntime-node/bin/napi-v6/{darwin,win32}/**",
+      "./node_modules/onnxruntime-node/bin/napi-v6/linux/arm64/**",
+      "./node_modules/onnxruntime-node/bin/napi-v6/linux/x64/*{cuda,tensorrt}*",
+    ],
+  },
   images: {
     remotePatterns: [
       {

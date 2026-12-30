@@ -1,13 +1,9 @@
 /**
- * Lift an item off a plain background, in the browser, and crop to it. The
- * viewer builds the item's shape from these outlines, so the background has to
- * go before the photo is uploaded.
+ * The simple way to clear a background: by its colour, in the browser. It only
+ * copes with a plain one, so it's the spare for when the server can't answer.
  */
 
-import { context2d, encodePhoto, makeCanvas, openPhoto } from "@/lib/photo";
-
-const MAX_EDGE = 1600;
-export const DEFAULT_STRENGTH = 42;
+import { itemBox, type Box } from "./pixels";
 
 /**
  * Clear the background of RGBA pixels in place and return the item's bounds, or
@@ -16,7 +12,7 @@ export const DEFAULT_STRENGTH = 42;
  * shadow the item casts on it: the same hue, darker, and fading without a hard
  * edge. An item of that hue is safe, because its outline is a hard edge.
  */
-export function clearBackground(px: Uint8ClampedArray, w: number, h: number, strength: number) {
+export function clearBackground(px: Uint8ClampedArray, w: number, h: number, strength = 42): Box | null {
   const edge: number[] = [];
   for (let x = 0; x < w; x++) edge.push(x, (h - 1) * w + x);
   for (let y = 0; y < h; y++) edge.push(y * w, y * w + w - 1);
@@ -55,37 +51,11 @@ export function clearBackground(px: Uint8ClampedArray, w: number, h: number, str
     for (let i = 0; i < w * h; i++) if (seen[i]) px[i * 4 + 3] = 0;
   }
 
-  const cols = new Uint32Array(w);
-  const rows = new Uint32Array(h);
-  let count = 0;
-  for (let i = 0; i < w * h; i++) {
-    if (px[i * 4 + 3] <= 128) continue;
-    cols[i % w]++;
-    rows[Math.floor(i / w)]++;
-    count++;
-  }
-  if (count < w * h * 0.01) return null;
-  // Ignore stray specks: a line counts once it holds more than two item pixels.
-  const first = (a: Uint32Array) => a.findIndex((v) => v > 2);
-  const last = (a: Uint32Array) => a.length - 1 - Array.from(a).reverse().findIndex((v) => v > 2);
-  const [left, top] = [first(cols), first(rows)];
-  if (left < 0 || top < 0) return null;
-  const box = { left, top, width: last(cols) - left + 1, height: last(rows) - top + 1 };
+  const alpha = new Uint8ClampedArray(w * h);
+  for (let i = 0; i < alpha.length; i++) alpha[i] = px[i * 4 + 3];
+  const box = itemBox(alpha, w, h);
+  if (!box) return null;
   // Still touching every edge: a patterned background survived, not an item.
   if (!alreadyCut && box.width >= w - 2 && box.height >= h - 2) return null;
   return box;
-}
-
-/** The item from a photo as a small see-through image, or null if it can't be found. */
-export async function cutOut(photo: Blob, strength = DEFAULT_STRENGTH): Promise<Blob | null> {
-  const canvas = await openPhoto(photo, MAX_EDGE);
-  const ctx = context2d(canvas);
-  const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  const box = clearBackground(image.data, canvas.width, canvas.height, strength);
-  if (!box) return null;
-  ctx.putImageData(image, 0, 0);
-
-  const out = makeCanvas(box.width, box.height);
-  context2d(out).drawImage(canvas, -box.left, -box.top);
-  return encodePhoto(out, "image/webp");
 }

@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { ImagePlus, Loader2, X } from "lucide-react";
+import { toast } from "sonner";
+import BackgroundDialog from "@/components/company/BackgroundDialog";
 import FlatViewEditor, { type FlatSlots } from "@/components/company/FlatViewEditor";
 import { PhoneButton, type PhonePhotos } from "@/components/company/PhonePhotos";
 import { Switch } from "@/components/ui/switch";
-import { cutOut, DEFAULT_STRENGTH } from "@/lib/item-view/cutout";
+import { CutoutError, itemOnly, liftItem, warmUp, type Lifted } from "@/lib/cutout/lift";
 import { PHOTO_ACCEPT } from "@/lib/photo";
 import {
   FLAT_SIDES,
@@ -23,8 +25,8 @@ import {
 
 const ItemViewer = dynamic(() => import("@/components/item-view/ItemViewer"), { ssr: false });
 
-/** `original` and `cut` are set for a photo added in this session, not yet uploaded. */
-type Slot = { url: string; original?: File; cut?: Blob };
+/** `lifted` and `cut` are set for a photo added in this session, not yet uploaded. */
+type Slot = { url: string; lifted?: Lifted; cut?: Blob };
 type Slots = Partial<Record<ViewSide, Slot>>;
 
 const HINTS: Partial<Record<ViewSide, string>> = {
@@ -35,7 +37,8 @@ const HINTS: Partial<Record<ViewSide, string>> = {
 };
 
 const SOLID_TIPS = [
-  "Use a plain background and the same lighting for every photo.",
+  "We remove the background for you. Tap a photo to fix anything we got wrong.",
+  "Use the same lighting for every photo, and keep hands and other things off the piece.",
   "Shoot straight on, from the same distance each time.",
   "Without a right side photo, buyers see the left side mirrored. Add it if the two sides differ at all.",
 ];
@@ -119,9 +122,9 @@ export default function View3DEditor({
 }) {
   const { enabled, setEnabled, kind, setKind, slots, setSlots, flatSlots, setFlatSlots, size, setSize } = view;
   const flat = kind === "flat";
-  const [busy, setBusy] = useState<ViewSide | "all" | null>(null);
+  const [busy, setBusy] = useState<ViewSide | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [strength, setStrength] = useState(DEFAULT_STRENGTH);
+  const [editing, setEditing] = useState<ViewSide | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const picking = useRef<ViewSide>("front");
 
@@ -147,19 +150,25 @@ export default function View3DEditor({
         ? "All 6 photos added. Check the preview from every angle."
         : "Ready to use. Add the right side too, or buyers will see a mirror of the left.";
   const ready = !incomplete({ kind, photos: flat ? flatSlots : slots });
-  const hasNew = VIEW_SIDES.some((side) => slots[side]?.original);
+
+  // The model takes a moment to start, so wake it before the first photo.
+  const solid = enabled && !flat;
+  useEffect(() => {
+    if (solid) warmUp();
+  }, [solid]);
 
   async function add(side: ViewSide, file: File) {
     setBusy(side);
     setError(null);
     let placed = false;
     try {
-      const cut = await cutOut(file, strength);
+      const lifted = await liftItem(file);
+      const cut = lifted && (await itemOnly(lifted));
       placed = !!cut;
-      if (cut) setSlots((prev) => ({ ...prev, [side]: { url: preview(cut), original: file, cut } }));
-      else setError(`We couldn't find the item in the ${SIDE_LABELS[side].toLowerCase()} photo. Try a plainer background that contrasts with it.`);
-    } catch {
-      setError("That photo couldn't be opened. Use a JPG, PNG, WebP or HEIC.");
+      if (lifted && cut) setSlots((prev) => ({ ...prev, [side]: { url: preview(cut), lifted, cut } }));
+      else setError(`We couldn't tell what the item is in the ${SIDE_LABELS[side].toLowerCase()} photo. Try one where it fills more of the picture.`);
+    } catch (problem) {
+      setError(problem instanceof CutoutError ? problem.message : "That photo couldn't be opened. Use a JPG, PNG, WebP or HEIC.");
     }
     setBusy(null);
     return placed;
@@ -168,21 +177,11 @@ export default function View3DEditor({
   const { register } = phone;
   useEffect(() => (enabled && !flat ? register("solid", (side, file) => add(side as ViewSide, file)) : undefined));
 
-  async function recut(value: number) {
-    setBusy("all");
-    setError(null);
-    const next: Slots = { ...slots };
-    const failed: string[] = [];
-    for (const side of VIEW_SIDES) {
-      const original = slots[side]?.original;
-      if (!original) continue;
-      const cut = await cutOut(original, value).catch(() => null);
-      if (cut) next[side] = { url: preview(cut), original, cut };
-      else failed.push(SIDE_LABELS[side].toLowerCase());
-    }
-    setSlots(next);
-    if (failed.length > 0) setError(`That strength is too high for: ${failed.join(", ")}. We kept the earlier version.`);
-    setBusy(null);
+  async function touchUp(side: ViewSide, lifted: Lifted) {
+    const cut = await itemOnly(lifted);
+    if (!cut) return void toast.error("There's nothing left of the item. Undo some of the erasing first.");
+    setSlots((prev) => ({ ...prev, [side]: { url: preview(cut), lifted, cut } }));
+    setEditing(null);
   }
 
   return (
@@ -244,10 +243,12 @@ export default function View3DEditor({
                     type="button"
                     disabled={locked}
                     onClick={() => {
+                      // A new photo opens for touching up. A saved one no longer has its background, so it is replaced.
+                      if (slot?.lifted) return setEditing(side);
                       picking.current = side;
                       picker.current?.click();
                     }}
-                    aria-label={`${slot ? "Replace" : "Add"} ${SIDE_LABELS[side].toLowerCase()} photo`}
+                    aria-label={`${slot?.lifted ? "Touch up" : slot ? "Replace" : "Add"} ${SIDE_LABELS[side].toLowerCase()} photo`}
                     className="flex w-full items-center justify-center"
                     style={{
                       height: 104,
@@ -258,7 +259,7 @@ export default function View3DEditor({
                       cursor: locked ? "default" : "pointer",
                     }}
                   >
-                    {busy === side || (busy === "all" && slot?.original) ? (
+                    {busy === side ? (
                       <Loader2 size={18} className="animate-spin" style={{ color: "var(--color-slate)" }} />
                     ) : slot ? (
                       // eslint-disable-next-line @next/next/no-img-element -- may be a blob URL
@@ -319,24 +320,13 @@ export default function View3DEditor({
             </div>
           )}
 
-          {!flat && hasNew && (
-            <label className="mt-4 block text-body-sm" style={{ color: "var(--color-graphite)" }}>
-              Background removal. Raise it if background is left around the piece, lower it if parts of the piece are missing.
-              <input
-                type="range"
-                min={10}
-                max={120}
-                value={strength}
-                disabled={locked}
-                onChange={(e) => setStrength(Number(e.target.value))}
-                onPointerUp={(e) => recut(Number(e.currentTarget.value))}
-                onKeyUp={(e) => {
-                  if (e.key.startsWith("Arrow")) recut(Number(e.currentTarget.value));
-                }}
-                className="mt-2 block w-full"
-                style={{ accentColor: "var(--color-gold)" }}
-              />
-            </label>
+          {editing && slots[editing]?.lifted && (
+            <BackgroundDialog
+              title={`Touch up the ${SIDE_LABELS[editing].toLowerCase()}`}
+              lifted={slots[editing].lifted}
+              onSave={(lifted) => touchUp(editing, lifted)}
+              onClose={() => setEditing(null)}
+            />
           )}
 
           <ul className="mt-4 list-disc space-y-1 pl-5 text-body-sm" style={{ color: "var(--color-slate)" }}>
