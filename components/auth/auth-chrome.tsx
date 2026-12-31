@@ -1,68 +1,82 @@
 "use client";
 
 import { useId, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
 import { Wordmark } from "@/components/ui/Wordmark";
+import { tenor } from "@/components/landing/font";
+import type { Room } from "@/components/landing/rooms";
+import { edges } from "@/components/landing/walls";
+import shelf from "@/components/landing/media/shelf-tall.jpg";
+import "@/components/landing/rooms.css";
 import s from "./auth.module.css";
 
 /**
  * The shell shared by the brand auth pages (register, login, forgot and reset
- * password): the dark room on the left and the paper the form sits on.
+ * password): a painted room on the left and the paper the form sits on.
  */
 
 export { s as authStyles };
 
+/** All five pieces, standing in the room. */
+export function Standing() {
+  return (
+    <div className={s.standing}>
+      <Image src={shelf} alt="" quality={90} preload sizes="(max-width: 1023px) 100vw, 46vw" />
+      <div className={s.floor} />
+    </div>
+  );
+}
+
 export function AuthShell({
-  room,
-  caption,
+  paint = "emerald",
+  room = <Standing />,
+  caption = "Know that it is real, who made it and who has owned it",
   backHref = "/",
   backLabel = "Back to site",
-  aside,
+  other,
   wide,
   children,
 }: {
-  /** What stands in the room: the live certificate, or the seal. */
-  room: React.ReactNode;
-  /** One line under it, set in the display face. */
-  caption: string;
+  /** The colour of the room. */
+  paint?: Room;
+  /** What stands in it. */
+  room?: React.ReactNode;
+  /** One line above it. */
+  caption?: string;
   backHref?: string;
   backLabel?: string;
-  /** The top-right of the paper, for the other way in ("Already approved? Sign in"). */
-  aside?: React.ReactNode;
+  /** The other way in, at the top right ("Already approved? Sign in"). */
+  other?: { lead: string; href: string; label: string };
   wide?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <div className={s.shell}>
-      <aside className={s.room}>
+    <div className={`${s.shell} ${tenor.className}`} data-room={paint}>
+      <aside className={s.room} style={edges(paint === "blue" ? "makers" : "shelf-tall")}>
         <div className={s.roomInner}>
-          <Link
-            href="/"
-            aria-label="Tagit home"
-            style={{ alignSelf: "flex-start" }}
-          >
-            <Wordmark height={22} />
-          </Link>
-          <div className={s.roomStage}>{room}</div>
+          <div className={s.roomTop}>
+            <Link href="/" aria-label="Tagit home">
+              <Wordmark height={26} withIcon />
+            </Link>
+            {/* On a phone the paper has no top bar of its own. */}
+            <Link href={other?.href ?? backHref}>{other?.label ?? backLabel}</Link>
+          </div>
           <p className={s.roomCaption}>{caption}</p>
-          <p className={s.roomFoot}>
-            © {new Date().getFullYear()} Tagit. Identity for luxury goods.
-          </p>
+          {room}
         </div>
       </aside>
 
       <main className={s.paper}>
         <div className={s.topbar}>
-          <Link href="/" className={s.mobileMark} aria-label="Tagit home">
-            <Wordmark height={22} withIcon />
-          </Link>
-          <Link href={backHref} className={`${s.topLink} ${s.backLink}`}>
+          <Link href={backHref} className={s.topLink}>
             {backLabel}
           </Link>
-          {aside && (
+          {other && (
             <p className={s.topAside} style={{ margin: 0 }}>
-              {aside}
+              {other.lead}
+              <Link href={other.href}>{other.label}</Link>
             </p>
           )}
         </div>

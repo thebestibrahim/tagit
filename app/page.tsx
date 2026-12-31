@@ -1,41 +1,27 @@
-import LenisInit from "@/components/landing/interactive/lenis-init";
-import { Grain, Vignette } from "@/components/landing/interactive/cinema";
-import LandingNav from "@/components/landing/nav";
-import Hero from "@/components/landing/hero";
-import Stats from "@/components/landing/stats";
-import LuxuryGallery from "@/components/landing/luxury-gallery";
-import Problem from "@/components/landing/problem";
-import Pillars from "@/components/landing/pillars";
-import HowItWorks from "@/components/landing/how-it-works";
-import Industries from "@/components/landing/industries";
-import Pricing from "@/components/landing/pricing";
-import CtaSection from "@/components/landing/cta";
-import LandingFooter from "@/components/landing/footer";
+import Link from "next/link";
+import { meta } from "@/components/landing/meta";
+import { Onward } from "@/components/landing/onward";
+import { Showcase } from "@/components/landing/showcase";
+import { Site } from "@/components/landing/site";
+import s from "@/components/landing/landing.module.css";
+
+export const metadata = meta(
+  "/",
+  "Tagit: know it is real, and know its story",
+  "See that a piece is real, who made it and who has owned it. For art, jewellery, clothing, accessories and the things people collect.",
+);
 
 export default function LandingPage() {
   return (
-    <>
-      <LenisInit />
-      {/* One lens over the whole reel: grain and edge falloff, above every
-          section but below nothing the visitor can click. */}
-      <Grain />
-      <Vignette />
-      <LandingNav />
-      {/* Order is the argument: say what it is and how it works before asking
-          anyone to care why. The scan sequence used to sit six sections down,
-          after four sections of detail nobody had context for yet. */}
-      <main style={{ backgroundColor: "#08080A" }}>
-        <Hero />
-        <HowItWorks />
-        <Pillars />
-        <LuxuryGallery />
-        <Problem />
-        <Stats />
-        <Industries />
-        <Pricing />
-        <CtaSection />
-      </main>
-      <LandingFooter />
-    </>
+    <Site room="emerald">
+      <Showcase>
+        <h1>Know that it is real, <br />who made it and who has owned it</h1>
+        <div>
+          <p>Anything worth keeping can have a page of its own. Choose one and watch it open.</p>
+          <Link className={s.button} href="/auth/register">Apply as a maker</Link>
+        </div>
+      </Showcase>
+      <Onward />
+    </Site>
   );
 }

@@ -6,7 +6,6 @@ import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { AuthShell, AuthTitle, AuthLead, Field, FormError, SubmitButton, authStyles as s } from "@/components/auth/auth-chrome";
-import { RoomSeal } from "@/components/auth/certificate";
 
 export default function ResetPasswordForm() {
   const router = useRouter();
@@ -129,7 +128,7 @@ export default function ResetPasswordForm() {
   }
 
   return (
-    <AuthShell room={<RoomSeal />} caption="Proof that stays with the piece." backHref={loginHref} backLabel="Back to sign in">
+    <AuthShell backHref={loginHref} backLabel="Back to sign in">
       {body}
     </AuthShell>
   );

@@ -25,6 +25,8 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   serverExternalPackages: ["@react-pdf/renderer"],
   images: {
+    // 90 is for the landing page's pictures: at 75 their plain walls turn blocky.
+    qualities: [75, 90],
     remotePatterns: [
       {
         protocol: "https",
