@@ -53,9 +53,9 @@ export type Camera = {
   destroy: () => void;
 };
 
-export function createCamera(set: Set, options: { start: PieceKey; calm: boolean; onArrive: () => void }): Camera {
+export function createCamera(set: Set, options: { start: PieceKey; calm: boolean; onArrive: () => void; /** The visitor scrolls back up, away from the piece. */ onLeave: () => void }): Camera {
   const { journey, scene, world, front, place, wall, words, names, pieces } = set;
-  const { calm, onArrive } = options;
+  const { calm, onArrive, onLeave } = options;
   let chosen = options.start;
   let travel = 1;
   let middle = [0, 0];
@@ -69,6 +69,7 @@ export function createCamera(set: Set, options: { start: PieceKey; calm: boolean
   const lean = [0, 0];
   let held = false;
   let arrived = false;
+  let near = false;
   let last = 0;
   let raf = 0;
   let gone = false;
@@ -163,6 +164,8 @@ export function createCamera(set: Set, options: { start: PieceKey; calm: boolean
     }
     draw(at);
     if (!arrived && at > 0.985 && !stroll) { arrived = true; onArrive(); }
+    if (at > 0.985) near = true;
+    else if (near && at < 0.9 && !stroll) { near = false; onLeave(); }
     if (busy) raf = requestAnimationFrame(frame);
   }
   function wake() {
@@ -189,6 +192,7 @@ export function createCamera(set: Set, options: { start: PieceKey; calm: boolean
   addEventListener("touchstart", stop, { passive: true });
   const sizer = new ResizeObserver(measure);
   sizer.observe(scene);
+  sizer.observe(world);
   sizer.observe(place);
   measure();
 

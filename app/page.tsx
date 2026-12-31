@@ -8,7 +8,7 @@ import s from "@/components/landing/landing.module.css";
 export const metadata = meta(
   "/",
   "Tagit: know it is real, and know its story",
-  "See that a piece is real, who made it and who has owned it. For art, jewellery, fashion and the things people collect.",
+  "See that a piece is real, who made it and who has owned it. For art, jewellery, clothing, accessories and the things people collect.",
 );
 
 export default function LandingPage() {
@@ -17,7 +17,7 @@ export default function LandingPage() {
       <Showcase>
         <h1>Know that it is real, <br />who made it and who has owned it</h1>
         <div>
-          <p>Every piece here has a page of its own. Choose one and watch it open.</p>
+          <p>Anything worth keeping can have a page of its own. Choose one and watch it open.</p>
           <Link className={s.button} href="/auth/register">Apply as a maker</Link>
         </div>
       </Showcase>

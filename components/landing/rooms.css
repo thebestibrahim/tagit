@@ -11,6 +11,28 @@
 @property --f3 { syntax: "<color>"; inherits: true; initial-value: #0000; }
 @property --f4 { syntax: "<color>"; inherits: true; initial-value: #0000; }
 
+/* The browser's own bars, and what shows when a phone pulls the page past its end. site.tsx says the same colours. */
+:root:has([data-top]),
+:root:has([data-top]) body {
+  background: #294438;
+}
+:root:has([data-top="burgundy"]),
+:root:has([data-top="burgundy"]) body {
+  background: #5c272f;
+}
+:root:has([data-top="saffron"]),
+:root:has([data-top="saffron"]) body {
+  background: #cd9759;
+}
+:root:has([data-top="blue"]),
+:root:has([data-top="blue"]) body {
+  background: #496aa0;
+}
+:root:has([data-top="rust"]),
+:root:has([data-top="rust"]) body {
+  background: #a34735;
+}
+
 /* room: the wall. deep: the foot of the page. tint: the paper. mark: buttons on the paper. */
 [data-room="emerald"] {
   --room: #2f4c3d;

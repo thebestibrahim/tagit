@@ -6,7 +6,7 @@ export const QUESTIONS = {
   cost: ["What does it cost?", "Nothing, if you own a piece or are thinking of buying one. Makers pay for the pieces they make."],
   lost: ["What if the tag or card is lost?", "The story is not lost with it. We keep the record, so write to the maker or to us."],
   old: ["Can something old have a page?", "Yes. A dealer or a gallery can put it on record, along with what is known about its past."],
-  kinds: ["What can have a page?", "Art, jewellery, clothing, bags, books, watches. Anything with a history worth knowing."],
+  kinds: ["What can have a page?", "Art, jewellery, watches, clothing, shoes, bags, furniture, books, wine, antiques. If it has a history worth knowing, it can have a page."],
   name: ["Will everyone see my name?", "Only if you want them to. You can have the page say “Private owner” and change your mind later."],
   pass: ["How do I pass a piece on?", "Open its page and say who it is going to. They accept once they have it, and their name goes on after yours."],
   bought: ["I bought a piece. How do I get my name on it?", "Open its page and add yourself as the owner. We email you a code to make sure it is you, and the maker is asked to confirm it."],
