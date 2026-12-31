@@ -1,3 +1,4 @@
+import { PRIVATE_NAMES } from "./private-names";
 import s from "./landing.module.css";
 
 export const QUESTIONS = {
@@ -7,7 +8,7 @@ export const QUESTIONS = {
   lost: ["What if the tag or card is lost?", "The story is not lost with it. We keep the record, so write to the maker or to us."],
   old: ["Can something old have a page?", "Yes. A dealer or a gallery can put it on record, along with what is known about its past."],
   kinds: ["What can have a page?", "Art, jewellery, watches, clothing, shoes, bags, furniture, books, wine, antiques. If it has a history worth knowing, it can have a page."],
-  name: ["Will everyone see my name?", "Only if you want them to. You can have the page say “Private owner” and change your mind later."],
+  name: ["Will everyone see my name?", PRIVATE_NAMES ? "Only if you want them to. You can have the page say “Private owner” and change your mind later." : "Yes. Anyone who opens the page can see the names of its owners."],
   pass: ["How do I pass a piece on?", "Open its page and say who it is going to. They accept once they have it, and their name goes on after yours."],
   bought: ["I bought a piece. How do I get my name on it?", "Open its page and add yourself as the owner. We email you a code to make sure it is you, and the maker is asked to confirm it."],
   shut: ["What if the page does not open?", "Try again with your screen on and unlocked. If it still does not open, ask the maker about the piece before you pay for it."],

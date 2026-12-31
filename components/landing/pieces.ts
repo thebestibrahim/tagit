@@ -72,7 +72,7 @@ export const PIECES = {
     history: [
       ["Painted in Kano", "January 2024"],
       ["Shown at Galerie Ikoyi", "May 2024"],
-      ["Private owner", "October 2025"],
+      ["Kemi Adewale", "October 2025"],
     ],
   },
   bag: {
@@ -118,7 +118,7 @@ export const PIECES = {
     history: [
       ["Made in Lagos", "February 2024"],
       ["Adaeze Okonkwo", "March 2024"],
-      ["Private owner", "June 2026"],
+      ["Ifeanyi Okafor", "June 2026"],
     ],
   },
   gown: {
@@ -165,7 +165,7 @@ export const PIECES = {
     story: "Bought new in Ibadan in 1962, and kept on the same shelf until the house was sold.",
     history: [
       ["Printed in Ibadan", "1962"],
-      ["Private owner", "1962"],
+      ["The Adeyemi family", "1962"],
       ["Chidinma Eze", "June 2025"],
     ],
   },
