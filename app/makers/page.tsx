@@ -3,7 +3,7 @@ import Link from "next/link";
 import { meta } from "@/components/landing/meta";
 import { Opening } from "@/components/landing/opening";
 import { Phone } from "@/components/landing/piece-page";
-import { ORDER, PIECES, type PieceKey } from "@/components/landing/pieces";
+import { ORDER, PIECES } from "@/components/landing/pieces";
 import { Questions } from "@/components/landing/questions";
 import { Site } from "@/components/landing/site";
 import { edges } from "@/components/landing/walls";
@@ -11,8 +11,6 @@ import makers from "@/components/landing/media/makers.jpg";
 import s from "@/components/landing/landing.module.css";
 
 export const metadata = meta("/makers", "For makers | Tagit", "Give every piece you make a page of its own: who made it, its story and who has owned it.");
-
-const KIND: Record<PieceKey, string> = { painting: "Art", book: "Books", gown: "Clothing", ring: "Jewellery", bag: "Bags" };
 
 export default function MakersPage() {
   return (
@@ -25,7 +23,7 @@ export default function MakersPage() {
       <section className={`${s.beside} ${s.paper}`}>
         <div>
           <h2 className={s.big}>You write it, and it stays with the piece</h2>
-          <p>This is what someone sees when they open the page of a painting.</p>
+          <p>This is what someone sees when they open the page of a piece.</p>
         </div>
         <Phone piece={PIECES.painting} />
         <ul className={s.list}>
@@ -71,12 +69,12 @@ export default function MakersPage() {
       <section className={s.kinds}>
         <div>
           <h2 className={s.big}>Anything with a history worth knowing</h2>
-          <p>New work, or something old that a dealer or a gallery wants to put on record.</p>
+          <p>New work, or something old that a dealer or a gallery wants to put on record. Watches, shoes, furniture, wine and antiques too.</p>
         </div>
         <ul>
           {ORDER.map((key) => (
             <li key={key} data-room={PIECES[key].room} style={edges(key)}>
-              <h3>{KIND[key]}</h3>
+              <h3>{PIECES[key].label}</h3>
               <span className={s.doorway}>
                 <Image src={PIECES[key].image} alt={PIECES[key].alt} quality={90} sizes="(max-width: 699px) 100vw, 36vw" />
               </span>

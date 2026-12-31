@@ -13,10 +13,10 @@ import s from "@/components/landing/landing.module.css";
 export const metadata = meta("/tags-and-cards", "Tags and cards | Tagit", "A small tag in the piece, or an engraved metal card beside it. Both open the same page, with the same story on it.");
 
 const TAGS = [
-  { image: tagBag, alt: "A small gold tag stitched to tan leather, above the name Calder & Eze.", label: "Sewn into a bag" },
-  { image: tagGown, alt: "A small square tag sewn beneath a gown’s woven label.", label: "In the lining of a gown" },
-  { image: tagPainting, alt: "A small gold tag on the back of a canvas, beside the gallery’s label.", label: "On the back of a painting" },
-  { image: tagBook, alt: "A small gold tag inside the front cover of a book.", label: "Inside the cover of a book" },
+  { image: tagBag, alt: "A small gold tag stitched to tan leather, above the name Calder & Eze.", label: "Sewn into bags and shoes" },
+  { image: tagGown, alt: "A small square tag sewn beneath a gown’s woven label.", label: "In the lining of clothing" },
+  { image: tagPainting, alt: "A small gold tag on the back of a canvas, beside the gallery’s label.", label: "On the back of art" },
+  { image: tagBook, alt: "A small gold tag inside the front cover of a book.", label: "Inside the cover of books" },
 ];
 
 export default function TagsAndCardsPage() {
@@ -50,11 +50,11 @@ export default function TagsAndCardsPage() {
         <ul className={s.list}>
           <li>
             <h3>A tag</h3>
-            <p>For anything it can be sewn into or set in: clothing, bags, books, frames. It goes wherever the piece goes.</p>
+            <p>For anything it can be sewn into or set in: clothing, bags, shoes, books, frames, furniture. It goes wherever the piece goes.</p>
           </li>
           <li>
             <h3>A card</h3>
-            <p>For things too small for a tag, like a ring, or too old to touch. It is metal, with the maker’s name cut into it. Lay it on your phone.</p>
+            <p>For things too small for a tag, like jewellery, or too old to touch. It is metal, with the maker’s name cut into it. Lay it on your phone.</p>
           </li>
           <li>
             <h3>The two together</h3>

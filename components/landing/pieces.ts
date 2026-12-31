@@ -22,7 +22,9 @@ import type { Walled } from "./walls";
 export type Crop = { width: string; x: string; y: string };
 
 export type Piece = {
+  /** The kind of thing it is. The piece itself is only one example of it, and `also` names others. */
   label: string;
+  also: string;
   name: string;
   what: string;
   maker: string;
@@ -50,7 +52,8 @@ export type Piece = {
 /** The makers, owners and pieces are examples. The footer says so. */
 export const PIECES = {
   painting: {
-    label: "Painting",
+    label: "Art",
+    also: "Also for sculpture, prints and photographs.",
     name: "Harmattan",
     what: "Oil on linen, 2024",
     maker: "Ifeoma Bassey",
@@ -73,7 +76,8 @@ export const PIECES = {
     ],
   },
   bag: {
-    label: "Bag",
+    label: "Accessories",
+    also: "Also for shoes, belts, scarves and luggage.",
     name: "The Satchel",
     what: "Tan calfskin, 2025",
     maker: "Calder & Eze",
@@ -95,7 +99,8 @@ export const PIECES = {
     ],
   },
   ring: {
-    label: "Ring",
+    label: "Jewellery",
+    also: "Also for necklaces, bracelets and watches.",
     name: "Emerald ring",
     what: "Yellow gold, 2024",
     maker: "Maison Lagos",
@@ -117,7 +122,8 @@ export const PIECES = {
     ],
   },
   gown: {
-    label: "Gown",
+    label: "Clothing",
+    also: "Also for suits, agbadas and wedding dresses.",
     name: "Evening gown",
     what: "Plum silk, 2023",
     maker: "Studio Halima",
@@ -140,7 +146,8 @@ export const PIECES = {
     ],
   },
   book: {
-    label: "Book",
+    label: "Collectibles",
+    also: "Also for antiques, artefacts, coins and wine.",
     name: "The River Road",
     what: "First printing, 1962",
     maker: "Obi & Daughters",

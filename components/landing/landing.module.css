@@ -346,19 +346,19 @@
   margin-top: -100lvh;
   height: var(--high);
   display: grid;
-  /* The names keep their place whichever piece is chosen. */
-  grid-template: calc(var(--high) * 0.17) auto minmax(0, 1fr) / 43vw minmax(0, 1fr) auto;
+  /* The names run along the top, so they keep their place whichever piece is chosen. */
+  grid-template: max(96px, var(--high) * 0.165) minmax(0, 1fr) / 43vw minmax(0, 1fr) auto;
   color: var(--on);
   background: linear-gradient(#0000 0 100lvh, var(--ground) 100lvh);
   overflow: clip;
 }
 .tabs {
-  grid-area: 2 / 2;
+  grid-area: 1 / 1 / 2 / 3;
+  align-self: start;
   z-index: 2;
   display: flex;
-  flex-wrap: wrap;
-  gap: 0 clamp(16px, 1.7vw, 40px);
-  margin-bottom: clamp(18px, 4vh, 48px);
+  gap: clamp(16px, 1.7vw, 40px);
+  margin: calc(var(--high) * 0.045) 0 0 calc(var(--gut) - 2px);
 }
 .tabs button {
   appearance: none;
@@ -389,7 +389,7 @@
 /* The space the camera brings the piece to. */
 .place {
   position: absolute;
-  inset: 11% 16% 12% var(--gut);
+  inset: 14% 16% 11% var(--gut);
 }
 /* The view its card was drawn in, so that the card stands in front of the piece. */
 .set {
@@ -469,7 +469,7 @@
   display: contents;
 }
 .tell {
-  grid-area: 3 / 2;
+  grid-area: 2 / 2;
   position: relative;
   padding-right: clamp(28px, 3.6vw, 90px);
   display: grid;
@@ -488,6 +488,10 @@
 .tell h2 {
   font-size: min(var(--t2), max(27px, 4.7vh));
   line-height: 1.12;
+}
+.why .also {
+  margin-top: 0.6em;
+  opacity: 0.86;
 }
 .why .button {
   margin-top: clamp(14px, 2.4vh, 26px);
@@ -671,12 +675,13 @@
 .leaf li:last-child::before {
   background: var(--mark);
 }
-.leaf li + li::after {
+/* From each dot down to the next, however many lines a name takes. */
+.leaf li:not(:last-child)::after {
   content: "";
   position: absolute;
   left: calc(var(--dot) / 2 - 0.5px);
-  bottom: calc(100% - 1.15cqw - 0.7em);
-  height: calc(1.4em + 2.3cqw);
+  top: calc(1.15cqw + 0.7em);
+  height: 100%;
   border-left: 1px solid var(--mark);
 }
 .leaf li span + span {
@@ -1320,7 +1325,11 @@
 /* Small laptops: the words wrap more, so they start higher. */
 @media (min-width: 1100px) and (max-width: 1279px) {
   .stage {
-    grid-template-rows: calc(var(--high) * 0.07) auto minmax(0, 1fr);
+    --high: max(790px, 100svh);
+    grid-template-rows: max(92px, var(--high) * 0.13) minmax(0, 1fr);
+  }
+  .page .intro h1 {
+    font-size: 3.8vw;
   }
   .why .button {
     padding-inline: 14px;
@@ -1329,11 +1338,12 @@
 }
 @media (min-width: 1100px) and (max-height: 719px) {
   .place {
+    top: 26%;
     right: 11%;
     left: calc(var(--gut) + 28px);
   }
 }
-@media (max-aspect-ratio: 29/20), (max-width: 1099px) {
+@media (max-aspect-ratio: 5/4), (max-width: 1099px) {
   .page {
     --t1: clamp(35px, 5.4vw, 64px);
     --t2: clamp(30px, 4.1vw, 50px);
@@ -1341,11 +1351,16 @@
     --t4: clamp(20px, 2.4vw, 28px);
     --air: clamp(64px, 9vw, 112px);
   }
+  /* The words, the pieces and their names share the first screen, however small it is. */
+  .scene {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    padding-bottom: calc(100lvh - 100svh);
+  }
   .intro {
     grid-template-columns: minmax(0, 1fr);
     gap: 14px;
     height: auto;
-    min-height: clamp(256px, 32svh, 400px);
     padding-top: calc(var(--nav) + clamp(0px, 1.4vw, 32px));
   }
   .intro h1 {
@@ -1356,8 +1371,9 @@
   }
   /* A group in depth: two at the back, three in front. */
   .world {
-    inset: clamp(256px, 32svh, 400px) 0 auto;
-    height: calc(100svh - clamp(256px, 32svh, 400px) - 84px);
+    position: relative;
+    inset: auto;
+    height: auto;
     transform-origin: 40% 20%;
   }
   .world .cut {
@@ -1369,16 +1385,43 @@
   .scene [data-piece="book"] { --x: 17.5; --y: 95; --tall: 34; }
   .scene [data-piece="ring"] { --x: 47; --y: 98; --tall: 24; }
   .picks {
-    top: calc(100svh - 76px);
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    padding: 0 calc(var(--gut) - 6px);
+    position: relative;
+    top: auto;
+    height: auto;
+    padding: 14px var(--gut) clamp(14px, 2.4svh, 28px);
   }
-  .picks button {
+  /* Names big enough for a thumb, on as many lines as they need. */
+  .picks,
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .picks button,
+  .tabs button {
     position: static;
     transform: none;
+    height: auto;
+    min-height: 46px;
+    padding: 0 clamp(13px, 1.8vw, 20px);
+    border: 1px solid color-mix(in srgb, var(--on) 42%, #0000);
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--ground) 55%, #0000);
+    font-size: clamp(16px, 2vw, 20px);
+    line-height: 1.2;
+    opacity: 1;
+    transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+  }
+  .picks span {
     padding: 0;
-    font-size: clamp(16px, 2.2vw, 22px);
+    background: none;
+  }
+  .picks button:active,
+  .tabs button:active,
+  .tabs button[aria-pressed="true"] {
+    background: var(--act);
+    border-color: var(--act);
+    color: var(--act-on);
   }
 
   .stage {
@@ -1390,9 +1433,10 @@
   }
   .picture {
     height: var(--pic);
+    touch-action: pan-y pinch-zoom;
   }
   .place {
-    inset: 5% 15% 13% 4%;
+    inset: 5% 13% 13% 6%;
   }
   .set {
     left: auto;
@@ -1410,19 +1454,8 @@
   }
   .tabs {
     position: relative;
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 0;
     margin: 0;
-    padding: 0 calc(var(--gut) - 6px);
-  }
-  .tabs button {
-    padding: 0;
-    font-size: clamp(16px, 2.2vw, 22px);
-    background-size: 0 2px;
-  }
-  .tabs button[aria-pressed="true"] {
-    background-size: 48px 2px;
+    padding: 0 var(--gut);
   }
   .lower {
     display: grid;
@@ -1571,9 +1604,8 @@
   .phone .leaf li::before {
     top: calc(6px + 0.75em - var(--dot) / 2);
   }
-  .phone .leaf li + li::after {
-    bottom: calc(100% - 6px - 0.75em);
-    height: calc(1.5em + 12px);
+  .phone .leaf li:not(:last-child)::after {
+    top: calc(6px + 0.75em);
   }
 
   .onward {
@@ -1728,15 +1760,19 @@
 @media (max-width: 699px) {
   .page {
     --nav: 76px;
+    --t1: clamp(28px, 8.7vw, 46px);
   }
   .lower {
     grid-template-columns: minmax(0, 1fr);
   }
-  .tell .why {
+  .tell .why > :not(.also) {
     display: none;
   }
+  .why .also {
+    margin: 0;
+  }
   .way button {
-    flex: 1 1 0;
+    flex: 1 1 148px;
   }
   .onward {
     grid-template-columns: minmax(0, 1fr);
@@ -1809,6 +1845,117 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
+  }
+}
+
+/* The smallest phones. */
+@media (max-width: 359px) {
+  .picks,
+  .tabs {
+    gap: 6px;
+  }
+  .picks button,
+  .tabs button {
+    padding: 0 10px;
+  }
+}
+@media (max-width: 699px) and (max-height: 620px) {
+  .intro p {
+    display: none;
+  }
+}
+
+/* A phone or a tablet on its side: the words on the left and the pieces on the right. */
+@media (max-width: 1099px) and (min-aspect-ratio: 1/1) {
+  .scene {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 0.94fr);
+  }
+  .intro {
+    grid-area: 1 / 1;
+    padding-right: 0;
+  }
+  .picks {
+    grid-area: 2 / 1;
+    align-content: end;
+    padding-right: 0;
+  }
+  .world {
+    grid-area: 1 / 2 / -1 / 3;
+    margin: 44px var(--gut) 0 0;
+  }
+  .stage {
+    --pic: min(100svh, 62vw);
+  }
+  .place {
+    inset: 14% 42% 13% 8%;
+  }
+  .set {
+    right: 5vw;
+    bottom: 3%;
+    width: calc(var(--pic) * 1.22);
+  }
+}
+@media (max-width: 1099px) and (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  .page {
+    --nav: 64px;
+    --t1: clamp(27px, 3.9vw, 36px);
+    --t2: clamp(26px, 3.4vw, 32px);
+  }
+  .intro p {
+    display: none;
+  }
+  /* The other pages open as they do on a laptop: the words beside the picture. */
+  .opening {
+    --high: max(100svh, 330px);
+    display: flex;
+    min-height: var(--high);
+    background: linear-gradient(var(--r0) 7%, var(--r1) 34%, var(--r2) 67%, var(--r3));
+  }
+  .opening[data-side="right"] {
+    background: linear-gradient(var(--l0) 7%, var(--l1) 34%, var(--l2) 67%, var(--l3));
+  }
+  .opening::before {
+    content: "";
+  }
+  .opening > div {
+    padding: var(--nav) var(--gut) 18px calc(var(--high) * 1.06);
+  }
+  .opening[data-side="right"] > div {
+    padding: var(--nav) calc(var(--high) * 0.98) 18px var(--gut);
+  }
+  .opening p {
+    margin-top: 14px;
+  }
+  .page .opening .button {
+    margin-top: 18px;
+  }
+  .opening > img {
+    position: absolute;
+    height: var(--tall);
+    -webkit-mask-image: linear-gradient(90deg, #000 72%, #0000 99.5%), linear-gradient(#0000, #000 8%);
+    mask-image: linear-gradient(90deg, #000 72%, #0000 99.5%), linear-gradient(#0000, #000 8%);
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  }
+  .opening[data-side="right"] > img {
+    position: absolute;
+    left: auto;
+    right: 0;
+    height: var(--tall);
+    transform: none;
+    -webkit-mask-image: linear-gradient(270deg, #000 72%, #0000 99.5%), linear-gradient(#0000, #000 8%);
+    mask-image: linear-gradient(270deg, #000 72%, #0000 99.5%), linear-gradient(#0000, #000 8%);
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  }
+  .vault {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 28px;
+    padding: var(--nav) var(--gut) 20px;
+  }
+  .table {
+    height: 50svh;
+    margin: 0;
   }
 }
 

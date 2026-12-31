@@ -1,7 +1,7 @@
 "use client";
 
 import Image, { getImageProps } from "next/image";
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref, type TouchEvent } from "react";
 import { TagitMarkGlyph } from "@/components/ui/TagitMarkGlyph";
 import { createCamera, type Camera } from "./camera";
 import { CUTS } from "./cuts";
@@ -19,7 +19,7 @@ const EASE = "cubic-bezier(.55,0,.15,1)";
 const media = (query: string) => typeof window !== "undefined" && window.matchMedia(query).matches;
 const isCalm = () => media("(prefers-reduced-motion: reduce)");
 /** Same rule as the stylesheet: the piece, its page and the words sit one under the other. */
-const isStacked = () => media("(max-aspect-ratio: 29/20), (max-width: 1099px)");
+const isStacked = () => media("(max-aspect-ratio: 5/4), (max-width: 1099px)");
 
 /** Hands the stylesheet the measurements it needs to stand a cut-out on its own foot. */
 function foot(key: PieceKey) {
@@ -45,6 +45,8 @@ function Shut({ ref }: { ref: Ref<SVGSVGElement> }) {
  */
 export function Showcase({ children }: { children: ReactNode }) {
   const [now, setNow] = useState<PieceKey>(OPENS_ON);
+  /** The pieces the camera has been sent to. The others are small on the screen, so a small picture will do. */
+  const [seen, setSeen] = useState<PieceKey[]>([OPENS_ON]);
   /** The month the visitor "bought" the piece, or null. */
   const [bought, setBought] = useState<string | null>(null);
 
@@ -98,6 +100,18 @@ export function Showcase({ children }: { children: ReactNode }) {
     if (!isCalm()) stage.current?.setAttribute("data-shut", "");
   }, []);
 
+  /** Ends it early, with the page open: the visitor has scrolled away. */
+  const settle = useCallback(() => {
+    shut();
+    stage.current?.removeAttribute("data-shut");
+  }, [shut]);
+
+  /** Where the piece, its page and the words are stacked, the picture may have been scrolled past. This brings it back. */
+  function face() {
+    const top = frame.current?.getBoundingClientRect().top ?? 0;
+    if (isStacked() && top < -40) scrollTo({ top: scrollY + top, behavior: isCalm() ? "instant" : "smooth" });
+  }
+
   /** Plays the card coming to the phone, or the phone going to the tag, and then the page opens. */
   const play = useCallback(async (key: PieceKey, way: Way, asked: boolean) => {
     shut();
@@ -138,13 +152,14 @@ export function Showcase({ children }: { children: ReactNode }) {
       start: OPENS_ON,
       calm,
       onArrive: () => play(OPENS_ON, PIECES[OPENS_ON].first, false),
+      onLeave: settle,
     });
     camera.current = made;
     return () => {
       made.destroy();
       camera.current = null;
     };
-  }, [play]);
+  }, [play, settle]);
 
   /** Walks to a piece, from the first screen or from another piece, and opens its page. */
   async function visit(key: PieceKey, opening: boolean) {
@@ -152,9 +167,11 @@ export function Showcase({ children }: { children: ReactNode }) {
     shut();
     const mine = turn.current;
     setNow(key);
+    setSeen((before) => (before.includes(key) ? before : [...before, key]));
     setBought(null);
     setClose(false);
     stage.current?.toggleAttribute("data-moving", !opening);
+    if (!opening) face();
     await camera.current?.go(key);
     if (mine !== turn.current) return;
     stage.current?.removeAttribute("data-moving");
@@ -166,9 +183,32 @@ export function Showcase({ children }: { children: ReactNode }) {
     const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     if (!step) return;
     e.preventDefault();
-    const next = ORDER[(ORDER.indexOf(now) + step + ORDER.length) % ORDER.length];
+    const next = beside(step);
     visit(next, false);
     tabs.current[next]?.focus();
+  }
+
+  const beside = (step: number) => ORDER[(ORDER.indexOf(now) + step + ORDER.length) % ORDER.length];
+
+  /** On a phone, a swipe across the picture goes to the next piece. */
+  const finger = useRef<[number, number] | null>(null);
+  function onTouchStart(e: TouchEvent) {
+    const { clientX: x, clientY: y } = e.touches[0];
+    // The very edge of the screen belongs to the browser's own back gesture.
+    finger.current = e.touches.length === 1 && x > 24 && x < innerWidth - 24 ? [x, y] : null;
+  }
+  function onTouchEnd(e: TouchEvent) {
+    if (!finger.current) return;
+    const { clientX, clientY } = e.changedTouches[0];
+    const [dx, dy] = [clientX - finger.current[0], clientY - finger.current[1]];
+    finger.current = null;
+    if (Math.abs(dx) > 44 && Math.abs(dx) > 1.6 * Math.abs(dy)) visit(beside(dx < 0 ? 1 : -1), false);
+  }
+
+  /** The visitor asks to see the tag or the card again. */
+  function again(way: Way) {
+    face();
+    play(now, way, true);
   }
 
   /** The pieces themselves can be pressed too. Their names are the buttons. */
@@ -224,7 +264,7 @@ export function Showcase({ children }: { children: ReactNode }) {
                 quality={90}
                 loading="eager"
                 fetchPriority={key === OPENS_ON ? "high" : "auto"}
-                sizes="(max-aspect-ratio: 29/20) 90vw, (max-width: 1099px) 90vw, 58vw"
+                sizes={seen.includes(key) ? "(max-aspect-ratio: 5/4) 90vw, (max-width: 1099px) 90vw, 58vw" : "(max-aspect-ratio: 5/4) 45vw, (max-width: 1099px) 45vw, 30vw"}
               />
             ))}
           </div>
@@ -239,7 +279,7 @@ export function Showcase({ children }: { children: ReactNode }) {
       </div>
 
       <section className={s.stage} id="pieces" ref={stage} aria-label="The piece and its page">
-        <div className={s.picture} ref={frame}>
+        <div className={s.picture} ref={frame} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
           {/* Left clear: the camera brings the piece here. */}
           <div className={s.place} ref={place}>
             <noscript>
@@ -253,7 +293,7 @@ export function Showcase({ children }: { children: ReactNode }) {
             <Image ref={stand} className={s.bare} src={bareStand} alt="" quality={90} sizes="(max-width: 1099px) 84vw, 40vw" />
           </div>
           <div className={s.near} ref={near} data-on={close || undefined}>
-            {piece.tag && <Image key={now} src={piece.tag.image} alt={close ? piece.tag.alt : ""} quality={90} sizes="(max-width: 1099px) 180vw, 110vw" />}
+            {piece.tag && <Image key={now} src={piece.tag.image} alt={close ? piece.tag.alt : ""} quality={75} sizes="(max-width: 1099px) 120vw, 110vw" />}
             <span ref={ring} />
           </div>
           <div className={s.hand} ref={hand} aria-hidden>
@@ -283,17 +323,18 @@ export function Showcase({ children }: { children: ReactNode }) {
             <h2 aria-live="polite">{bought ? "Now it is yours" : piece.headline}</h2>
             <div className={s.why}>
               <p aria-live="polite">{explain ?? piece.why}</p>
+              <p className={s.also}>{piece.also}</p>
               {passOn}
             </div>
             <div className={s.way}>
               <p>{piece.tag ? "Two ways to open its page" : "Too small for a tag, so it has a card"}</p>
               {piece.tag && (
-                <button type="button" onClick={() => play(now, "tag", true)}>
-                  <Cropped className={s.close} image={piece.tag.image} crop={piece.tag.thumb} sizes="480px" />
+                <button type="button" onClick={() => again("tag")}>
+                  <Cropped className={s.close} image={piece.tag.image} crop={piece.tag.thumb} quality={75} sizes="480px" />
                   <span>{piece.tag.label}</span>
                 </button>
               )}
-              <button type="button" onClick={() => play(now, "card", true)}>
+              <button type="button" onClick={() => again("card")}>
                 <span className={s.close}>
                   <Image className={s.loose} src={piece.card} alt="" sizes="100px" />
                 </span>

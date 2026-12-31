@@ -5,10 +5,10 @@ import { edges } from "./walls";
 import s from "./landing.module.css";
 
 /** Draws part of a picture the way a sized, positioned background would. */
-export function Cropped({ image, crop, alt = "", sizes, className }: { image: Piece["image"]; crop: Crop; alt?: string; sizes: string; className: string }) {
+export function Cropped({ image, crop, alt = "", sizes, quality = 90, className }: { image: Piece["image"]; crop: Crop; alt?: string; sizes: string; quality?: 75 | 90; className: string }) {
   return (
     <span className={className}>
-      <Image src={image} alt={alt} quality={90} sizes={sizes} style={{ width: crop.width, left: crop.x, top: crop.y, transform: `translate(-${crop.x}, -${crop.y})` }} />
+      <Image src={image} alt={alt} quality={quality} sizes={sizes} style={{ width: crop.width, left: crop.x, top: crop.y, transform: `translate(-${crop.x}, -${crop.y})` }} />
     </span>
   );
 }
