@@ -234,7 +234,7 @@ export function Showcase({ children }: { children: ReactNode }) {
 
   const lastOwner = piece.history[piece.history.length - 1][0];
   const explain = bought
-    ? `The owner confirms it, you accept, and you are added after ${lastOwner === "Private owner" ? "the last owner" : lastOwner}. Everything before you stays on the page.`
+    ? `The owner confirms it, you accept, and you are added after ${lastOwner}. Everything before you stays on the page.`
     : null;
   const passOn = (
     <button className={s.button} type="button" onClick={pass}>

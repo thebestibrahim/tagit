@@ -2,12 +2,13 @@ import { meta } from "@/components/landing/meta";
 import { NameChoice } from "@/components/landing/name-choice";
 import { Opening } from "@/components/landing/opening";
 import { PIECES } from "@/components/landing/pieces";
+import { PRIVATE_NAMES } from "@/components/landing/private-names";
 import { Questions } from "@/components/landing/questions";
 import { Site } from "@/components/landing/site";
 import gown from "@/components/landing/media/gown.jpg";
 import s from "@/components/landing/landing.module.css";
 
-export const metadata = meta("/owners", "For owners | Tagit", "Show that your piece is real, choose whether your name shows, and pass it on with its story.");
+export const metadata = meta("/owners", "For owners | Tagit", PRIVATE_NAMES ? "Show that your piece is real, choose whether your name shows, and pass it on with its story." : "Show that your piece is real, keep its story and pass it on.");
 
 export default function OwnersPage() {
   return (
